@@ -1,0 +1,26 @@
+name: CI
+
+# Tests and builds the installers on every change, without publishing them.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node .yarn/releases/yarn-4.19.0.cjs install --immutable
+      - run: node .yarn/releases/yarn-4.19.0.cjs test
+      - run: node .yarn/releases/yarn-4.19.0.cjs installer

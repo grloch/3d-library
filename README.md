@@ -126,17 +126,19 @@ testes/         tests
 build/          app icon
 ```
 
+See [ROADMAP.md](ROADMAP.md) for what is planned and for notes on how the code is organized.
+
 To add a language, copy `src/shared/idiomas/en.ts`, translate it and register it in `src/shared/idiomas/index.ts`.
 
 ### Publish a new version
 
-1. Change `version` in `package.json`, for example to `1.0.1`.
+1. Change `version` in `package.json`, for example to `1.0.2`.
 2. Commit, then create and push the tag:
 
 ```powershell
-git commit -am "Version 1.0.1"
-git tag v1.0.1
-git push origin main v1.0.1
+git commit -am "Version 1.0.2"
+git tag v1.0.2
+git push origin main v1.0.2
 ```
 
 GitHub Actions builds the installers and publishes the release. Installed copies pick it up by themselves.

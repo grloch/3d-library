@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rename, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { Dados } from '../src/main/dados';
 import { juntarPastas } from '../src/main/pastas';
@@ -49,8 +49,9 @@ test('a tag acompanha o arquivo movido e o arquivo regravado', async () => {
 });
 
 test('não repete pastas que estão dentro de outras', () => {
-  expect(juntarPastas(['/a'], ['/a/b', '/a', '/ab'])).toEqual(['/a', '/ab']);
-  expect(juntarPastas(['/a/b', '/a/c'], ['/a'])).toEqual(['/a']);
+  const [a, ab, b, c] = ['/a', '/ab', '/a/b', '/a/c'].map((p) => resolve(p));
+  expect(juntarPastas([a], [b, a, ab])).toEqual([a, ab]);
+  expect(juntarPastas([b, c], [a])).toEqual([a]);
 });
 
 test('escolhe o idioma do computador', () => {
