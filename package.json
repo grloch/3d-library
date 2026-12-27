@@ -34,6 +34,10 @@
   },
   "description": "Browse your STL and 3MF files, with 3D view, tags and search.",
   "packageManager": "yarn@4.19.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "license": "MIT",
   "author": "grloch",
   "homepage": "https://github.com/grloch/3d-library"
 }

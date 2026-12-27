@@ -14,12 +14,14 @@ nav button span{color:var(--suave);font-weight:400;font-variant-numeric:tabular-
 nav button[aria-pressed=true]{background:var(--marca);color:var(--painel)}
 nav button[aria-pressed=true] span{color:inherit}
 .assunto{font-size:28px;font-weight:650;letter-spacing:-.015em;margin:44px 0 0}
-.assunto+section{margin-top:14px}
 main>:first-child{margin-top:0}
-main>section:first-child{border-top:0;padding-top:0}
 @media(max-width:760px){.pagina{display:block;padding:0 18px}header{position:static;max-height:none;padding:22px 0 0}main{padding-top:26px}nav{flex-direction:row;flex-wrap:wrap}nav button{border-color:var(--linha)}}
-section{margin-top:14px}
-section{margin-top:36px;border-top:1px solid var(--linha);padding-top:24px}
+/* Projetos de uma versão ficam lado a lado. Os que têm várias ocupam a linha inteira. */
+.lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:32px 16px;margin-top:18px}
+section{min-width:0;display:flex;flex-direction:column}
+section.varias{grid-column:1/-1}
+section:not(.varias) h2{font-size:18px;overflow-wrap:anywhere}
+section:not(.varias) .versoes{grid-template-columns:1fr;margin-top:12px}
 h2{font-size:23px;line-height:1.2;margin:0;font-weight:650}
 .topo{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:start}
 .topo p{margin:4px 0 0;color:var(--suave);max-width:68ch}

@@ -1,4 +1,4 @@
-import { carregar } from './carregar';
+import { carregarParaCapa } from './carregar';
 import { CAMERA_INICIAL, Visor } from './visor';
 
 const LARGURA = 640;
@@ -17,7 +17,7 @@ function obterVisor(): NonNullable<typeof visor> {
 }
 
 async function desenhar(caminho: string, modificado: number): Promise<Blob> {
-  const peca = await carregar(caminho, modificado), { tela, desenhar: v } = obterVisor();
+  const peca = await carregarParaCapa(caminho, modificado), { tela, desenhar: v } = obterVisor();
   v.mostrar(peca);
   v.pintar(CAMERA_INICIAL, 0, 0, 1);
   const png = await new Promise<Blob | null>((ok) => tela.toBlob(ok));

@@ -15,5 +15,5 @@ export interface Peca {
   pecas: number;
 }
 
-export interface Pedido { id: number; nome: string; bytes: Uint8Array<ArrayBuffer> }
+export interface Pedido { id: number; nome: string; bytes: Uint8Array<ArrayBuffer>; separar: boolean }
 export type Resposta = { id: number; peca: Peca } | { id: number; erro: string };

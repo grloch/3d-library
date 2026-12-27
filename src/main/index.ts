@@ -5,11 +5,11 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, net, protocol, shell } from 'electron';
 import { ehIdioma } from '../shared/idiomas';
-import type { Biblioteca, Preferencias } from '../shared/tipos';
+import type { Biblioteca, MudancaDeTags, Preferencias } from '../shared/tipos';
 import { cuidarDasAtualizacoes } from './atualizacao';
 import { Dados } from './dados';
 import { contem, juntarPastas } from './pastas';
-import { emLotes, ignorada, tipoDe, varrer } from './varredura';
+import { ignorada, tipoDe, varrer } from './varredura';
 
 const ESQUEMA = 'app';
 const INICIO = `${ESQUEMA}://library/index.html`;
@@ -58,7 +58,7 @@ async function listar(): Promise<Biblioteca> {
     return { pasta: { caminho, nome: basename(caminho) || caminho, disponivel }, projetos: disponivel ? await varrer(caminho) : [] };
   }));
   const projetos = lidas.flatMap((l) => l.projetos), modelos = projetos.flatMap((p) => p.versoes.flatMap((v) => v.arquivos.filter((a) => a.tipo === 'modelo')));
-  await emLotes(modelos, async (a) => { a.tags = await dados.tagsDe(a); });
+  await dados.etiquetar(modelos);
   return { pastas: lidas.map((l) => l.pasta), projetos };
 }
 
@@ -97,9 +97,9 @@ function registrarPedidos(): void {
     if (!canceled) await mudarPastas(juntarPastas(dados.pastas, filePaths));
   });
   ipcMain.handle('removerPasta', (_e, caminho) => mudarPastas(dados.pastas.filter((p) => p !== caminho)));
-  ipcMain.handle('gravarTags', async (_e, caminho, tags: string[]) => {
+  ipcMain.handle('mudarTags', async (_e, caminho, mudanca: MudancaDeTags) => {
     const inteiro = permitidoDoTipo(caminho, 'modelo'), { size, mtimeMs } = await stat(inteiro);
-    await dados.gravarTags({ caminho: inteiro, bytes: size, modificado: mtimeMs }, tags);
+    await dados.mudarTags({ caminho: inteiro, bytes: size, modificado: mtimeMs }, mudanca);
   });
   ipcMain.handle('lerModelo', (_e, caminho) => readFile(permitidoDoTipo(caminho, 'modelo')));
   ipcMain.handle('lerCapa', async (_e, caminho) => readFile(await arquivoDaCapa(caminho)).catch(() => null));

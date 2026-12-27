@@ -66,7 +66,7 @@ export function App({ inicio }: { inicio: Preferencias }) {
             {visiveis.map(({ grupo, lista }) => (
               <Fragment key={grupo}>
                 {valendo.grupo === null && grupos.length > 1 && <h2 className="assunto">{nomeDoGrupo(grupo)}</h2>}
-                {lista.map((p) => <CartaoProjeto key={p.caminho} projeto={p} aoAbrir={(versao) => setAberto({ projeto: p.caminho, versao })} aoEscolherTag={(x) => mudarFiltros({ tags: [x] })} />)}
+                <div className="lista">{lista.map((p) => <CartaoProjeto key={p.caminho} projeto={p} aoAbrir={(versao) => setAberto({ projeto: p.caminho, versao })} aoEscolherTag={(x) => mudarFiltros({ tags: [x] })} />)}</div>
               </Fragment>
             ))}
           </main>

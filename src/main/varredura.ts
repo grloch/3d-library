@@ -62,14 +62,17 @@ async function lerDados(p: Pasta): Promise<{ dados: DadosProjeto; comErro: boole
 
 /**
  * Descobre os projetos de uma pasta, qualquer que seja a organização dela:
- * 1. tem projeto.json, ou só tem pastas de versão (v1, v02-novo, rev 3): é um projeto com versões;
+ * 1. tem projeto.json, ou suas pastas são versões (v1, v02-novo, rev 3): é um projeto com versões.
+ *    Outras pastas podem estar junto, como "extras", desde que sejam minoria;
  * 2. os modelos estão em pastas como "files" ou "stl": é um projeto só, com tudo dentro;
  * 3. tem modelos soltos: é um projeto. As pastas de dentro são outros projetos.
  */
-async function interpretar(p: Pasta, grupo: string, pai: string): Promise<Projeto[]> {
+async function interpretar(p: Pasta, grupo: string, pai: string, raiz = false): Promise<Projeto[]> {
   if (!p.temModelo) return [];
   const filhas = p.filhas.filter((f) => f.temModelo), { dados, comErro } = await lerDados(p);
-  const comVersoes = p.arquivos.includes(DADOS) || (filhas.length > 0 && filhas.every((f) => VERSAO.test(f.nome)));
+  const deVersao = filhas.filter((f) => VERSAO.test(f.nome)).length;
+  // Na pasta escolhida, que costuma juntar projetos variados, a mistura não basta.
+  const comVersoes = p.arquivos.includes(DADOS) || (deVersao > 0 && deVersao === filhas.length) || (!raiz && deVersao > 1 && deVersao > filhas.length / 2);
   const soltos = p.arquivos.some((a) => MODELO.test(a)), pacote = !comVersoes && filhas.length > 0 && filhas.every(generica);
   const projeto = (versoes: Versao[]): Projeto => ({
     caminho: p.caminho, grupo, versoes, dadosComErro: comErro,
@@ -89,7 +92,7 @@ async function interpretar(p: Pasta, grupo: string, pai: string): Promise<Projet
 
 export async function varrer(raiz: string): Promise<Projeto[]> {
   const p = await lerPasta(raiz);
-  const inteira = await interpretar(p, p.nome, '');
+  const inteira = await interpretar(p, p.nome, '', true);
   // Projetos a dois níveis ou mais ficam no grupo da primeira pasta. Os outros, no da pasta escolhida.
   const primeiras = p.filhas.map((f) => ({ nome: f.nome, dentro: join(f.caminho, 'x').slice(0, -1) }));
   return inteira.map((x) => ({ ...x, grupo: primeiras.find((f) => x.caminho.startsWith(f.dentro))?.nome ?? x.grupo }));

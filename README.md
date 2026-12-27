@@ -30,7 +30,7 @@ While the app is open, anything you create, replace, rename or delete in those f
 | What is in the folder | What you see |
 |---|---|
 | Loose STL or 3MF files | One project named after the folder |
-| Only version folders: `v1`, `v02-new`, `rev 3` | One project with those versions |
+| Version folders: `v1`, `v02-new`, `rev 3` | One project with those versions. A few other folders, such as `extras`, may sit next to them |
 | Models inside `files`, `stl`, `models` or similar | One project, as in downloaded packages |
 | Other folders with models | Other projects |
 
@@ -52,7 +52,7 @@ Click another STL or 3MF in the list to switch models. PDF, HTML, text and image
 
 With a model open, type in **New tag** and press Enter. Separate several tags with commas.
 
-A tag belongs to the file and stays with it if you rename or move it. Identical copies of a file share the same tags.
+A tag belongs to the file and stays with it if you rename, move or edit it. Identical copies of a file share the same tags until one of them is edited.
 
 ### Search
 
@@ -144,3 +144,7 @@ git push origin main v1.0.2
 GitHub Actions builds the installers and publishes the release. Installed copies pick it up by themselves.
 
 The update address is in `electron-builder.yml`. That repository must be public, because installed copies download from it without signing in.
+
+## License
+
+[MIT](LICENSE)

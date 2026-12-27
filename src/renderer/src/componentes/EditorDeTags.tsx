@@ -1,6 +1,6 @@
 import { type FormEvent, useId, useState } from 'react';
 import { chaveDeTexto, limparTags, TAMANHO_MAXIMO_DA_TAG } from '../../../shared/tags';
-import type { Arquivo } from '../../../shared/tipos';
+import type { Arquivo, MudancaDeTags } from '../../../shared/tipos';
 import { useLingua } from '../idioma';
 import { usePedido } from '../recado';
 
@@ -8,11 +8,11 @@ interface Props { arquivo: Arquivo; conhecidas: string[]; aoMudar: () => Promise
 
 export function EditorDeTags({ arquivo, conhecidas, aoMudar }: Props) {
   const { t } = useLingua(), pedir = usePedido(), lista = useId(), [nova, setNova] = useState('');
-  const gravar = (tags: string[]): void => pedir(async () => { await window.api.gravarTags(arquivo.caminho, tags); await aoMudar(); });
+  const mudar = (mudanca: MudancaDeTags): void => pedir(async () => { await window.api.mudarTags(arquivo.caminho, mudanca); await aoMudar(); });
   const adicionar = (e: FormEvent): void => {
     e.preventDefault();
     const novas = limparTags(nova.split(','));
-    if (novas.length) gravar([...arquivo.tags, ...novas]);
+    if (novas.length) mudar({ por: novas });
     setNova('');
   };
   const usadas = new Set(arquivo.tags.map(chaveDeTexto));
@@ -21,7 +21,7 @@ export function EditorDeTags({ arquivo, conhecidas, aoMudar }: Props) {
       <h3>{t.tags}</h3>
       {arquivo.tags.length > 0 && (
         <div className="tags">
-          {arquivo.tags.map((x) => <span key={x} className="tag">{x}<button type="button" className="tirar" aria-label={t.tirarTag(x)} title={t.tirarTag(x)} onClick={() => gravar(arquivo.tags.filter((y) => y !== x))}>×</button></span>)}
+          {arquivo.tags.map((x) => <span key={x} className="tag">{x}<button type="button" className="tirar" aria-label={t.tirarTag(x)} title={t.tirarTag(x)} onClick={() => mudar({ tirar: [x] })}>×</button></span>)}
         </div>
       )}
       <form onSubmit={adicionar}>

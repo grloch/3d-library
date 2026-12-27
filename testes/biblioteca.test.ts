@@ -1,21 +1,10 @@
-import { mkdir, mkdtemp, rename, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
-import { Dados } from '../src/main/dados';
 import { juntarPastas } from '../src/main/pastas';
 import { varrer } from '../src/main/varredura';
 import { resolverIdioma } from '../src/shared/idiomas';
 import { limparTags } from '../src/shared/tags';
-
-async function criar(arquivos: Record<string, string>): Promise<string> {
-  const raiz = await mkdtemp(join(tmpdir(), 'bib-'));
-  for (const [nome, texto] of Object.entries(arquivos)) {
-    await mkdir(dirname(join(raiz, nome)), { recursive: true });
-    await writeFile(join(raiz, nome), texto);
-  }
-  return raiz;
-}
+import { criar } from './criar';
 
 test('entende organizações diferentes', async () => {
   const raiz = await criar({
@@ -32,20 +21,11 @@ test('entende organizações diferentes', async () => {
   expect(por('ruim').dadosComErro).toBe(true);
 });
 
-test('a tag acompanha o arquivo movido e o arquivo regravado', async () => {
-  const raiz = await criar({ 'a.stl': 'conteudo a', 'b.stl': 'conteudo b' }), onde = await criar({});
-  const ler = async (nome: string) => (await varrer(raiz)).flatMap((p) => p.versoes.flatMap((v) => v.arquivos)).find((a) => a.nome === nome)!;
-  await (await Dados.abrir(onde)).gravarTags(await ler('a.stl'), ['Presente', ' presente ', '#Decoração']);
-  const d = await Dados.abrir(onde);
-  expect(await d.tagsDe(await ler('a.stl'))).toEqual(['Presente', 'Decoração']);
-  expect(await d.tagsDe(await ler('b.stl'))).toEqual([]);
-  await rename(join(raiz, 'a.stl'), join(raiz, 'c.stl'));
-  expect(await d.tagsDe(await ler('c.stl'))).toEqual(['Presente', 'Decoração']);
-  await d.gravarTags(await ler('c.stl'), ['um']);
-  await writeFile(join(raiz, 'c.stl'), 'outro conteudo');
-  expect(await d.tagsDe(await ler('c.stl'))).toEqual(['um']);
-  await d.gravarTags(await ler('c.stl'), []);
-  expect(await d.tagsDe(await ler('c.stl'))).toEqual([]);
+test('aceita uma pasta de extras junto das versões', async () => {
+  const raiz = await criar({ 'suporte/v1/a.stl': '', 'suporte/v2/a.stl': '', 'suporte/extras/b.stl': '', 'mistura/v1/a.stl': '', 'mistura/vaso/a.stl': '', 'mistura/mesa/a.stl': '' });
+  const achados = await varrer(raiz);
+  expect(achados.map((p) => p.nome).sort()).toEqual(['mesa', 'suporte', 'v1', 'vaso']);
+  expect(achados.find((p) => p.nome === 'suporte')!.versoes.map((v) => v.pasta)).toEqual(['extras', 'v1', 'v2']);
 });
 
 test('não repete pastas que estão dentro de outras', () => {

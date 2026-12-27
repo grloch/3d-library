@@ -30,7 +30,7 @@ interface Props { projeto: Projeto; aoAbrir: (versao: string) => void; aoEscolhe
 export function CartaoProjeto({ projeto: p, aoAbrir, aoEscolherTag }: Props) {
   const { t, estado } = useLingua();
   return (
-    <section>
+    <section className={p.versoes.length > 1 ? 'varias' : ''}>
       <div className="topo">
         <div>
           <h2>{p.nome}</h2>

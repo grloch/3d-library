@@ -34,6 +34,8 @@ export interface Projeto {
   versoes: Versao[];
 }
 
+export interface MudancaDeTags { por?: string[]; tirar?: string[] }
+
 export interface PastaEscolhida { caminho: string; nome: string; disponivel: boolean }
 
 export type EscolhaDeIdioma = Idioma | 'auto';
@@ -61,7 +63,7 @@ export interface Api {
   escolherPastas(titulo: string): Promise<void>;
   /** Tira a pasta da lista. Não mexe nos arquivos dela. */
   removerPasta(caminho: string): Promise<void>;
-  gravarTags(caminho: string, tags: string[]): Promise<void>;
+  mudarTags(caminho: string, mudanca: MudancaDeTags): Promise<void>;
   lerModelo(caminho: string): Promise<Uint8Array<ArrayBuffer>>;
   lerCapa(caminho: string): Promise<Uint8Array<ArrayBuffer> | null>;
   gravarCapa(caminho: string, png: Uint8Array): Promise<void>;

@@ -8,6 +8,8 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a*100+b<2212?1:0)"
+if errorlevel 1 echo Aviso: o Node.js instalado e antigo. Se algo falhar, instale o 22.12 ou mais novo: https://nodejs.org
 if not exist "node_modules\.yarn-state.yml" (
   call %YARN% install
   if errorlevel 1 goto erro
