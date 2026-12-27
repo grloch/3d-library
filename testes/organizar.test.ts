@@ -4,6 +4,7 @@ import { strToU8, zipSync } from 'fflate';
 import { expect, test } from 'vitest';
 import { adicionar, analisarFonte, editarPasta, editarProjeto, type FonteLocal, moverProjeto, novaVersao } from '../src/main/organizar';
 import { lerBiblioteca, varrer } from '../src/main/varredura';
+import { limparMarcas } from '../src/shared/marcas';
 import { nomeDoLink, paraPasta, sugerirNome } from '../src/shared/nomes';
 import { criar } from './criar';
 
@@ -50,11 +51,18 @@ test('lista as pastas com o nome e a descrição escritos nelas', async () => {
   expect(projetos.map((p) => p.nome).sort()).toEqual(['b', 'vaso']);
 });
 
-test('marca como remix o que foi feito sobre o projeto de outra pessoa', async () => {
-  const raiz = await criar({ 'a/projeto.json': '{"link":"https://x.y","versoes":{"v1":{"estado":"Original"},"v3":{"remix":false}}}', 'a/v1/a.stl': '', 'a/v2/a.stl': '', 'a/v3/a.stl': '', 'b/v1/b.stl': '', 'b/v2/b.stl': '' });
-  const de = async (nome: string) => (await varrer(raiz)).find((p) => p.nome === nome)!.versoes.map((v) => v.remix);
-  expect(await de('a')).toEqual([false, true, false]);
-  expect(await de('b')).toEqual([false, false]);
+test('só mostra remix e marcas que foram postos na versão', async () => {
+  const raiz = await criar({ 'a/projeto.json': '{"link":"https://x.y","versoes":{"v1":{"estado":"Atual"},"v2":{"remix":true,"marcas":["Não funcional",3]}}}', 'a/v1/a.stl': '', 'a/v2/a.stl': '' });
+  const ver = async () => (await varrer(raiz))[0].versoes.map((v) => [v.estado, v.remix, v.marcas]);
+  expect(await ver()).toEqual([['Atual', false, []], ['', true, ['Não funcional']]]);
+  await editarProjeto(join(raiz, 'a'), { versao: { pasta: 'v2', estado: 'Atual', remix: false, marcas: [] } });
+  expect(await ver()).toEqual([['Antiga', false, []], ['Atual', false, []]]);
+  expect((await ler(raiz, 'a/projeto.json')).versoes.v2).toEqual({ remix: false, estado: 'Atual' });
+});
+
+test('limpa a lista de marcas', () => {
+  expect(limparMarcas([{ nome: ' Em  teste ', cor: 'azul' }, { nome: 'EM TESTE', cor: 'roxo' }, { nome: 'x', cor: 'rosa' }, null, {}])).toEqual([{ nome: 'Em teste', cor: 'azul' }, { nome: 'x', cor: 'cinza' }]);
+  expect(limparMarcas('x')).toBeNull();
 });
 
 test('move um projeto sem gravar por cima de outro', async () => {
@@ -89,7 +97,7 @@ test('ao mover, tira do lugar antigo', async () => {
   expect((await varrer(raiz)).map((p) => [p.nome, p.grupo])).toEqual([['Kit', 'novos'], ['Peça A', 'novos']]);
 });
 
-const pedido = (fontes: string[], semVersoes = false) => ({ fontes, nome: '', resumo: '', atual: true, mover: false, semVersoes });
+const pedido = (fontes: string[], semVersoes = false) => ({ fontes, nome: '', resumo: '', atual: true, mover: false, remix: false, marcas: [], semVersoes });
 
 test('um arquivo ou uma pasta vira a próxima versão', async () => {
   const fora = await criar({ 'novo.STL': 'n', 'kit/a.stl': 'a', 'kit/b.stl': 'b' }), raiz = await criar({ 'vaso/projeto.json': '{"nome":"Vaso","extra":1,"versoes":{"v01-original":{"estado":"Original"},"v02":{"estado":"Atual","peso":2}}}', 'vaso/v01-original/v.stl': '', 'vaso/v02/v.stl': '' });

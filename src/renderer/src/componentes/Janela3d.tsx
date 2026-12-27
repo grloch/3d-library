@@ -9,9 +9,11 @@ import type { Peca } from '../modelo/tipos';
 import { usePedido } from '../recado';
 import { JanelaMover } from './Destino';
 import { Editavel } from './Editavel';
+import { EditarVersao } from './EditarVersao';
 import { BotaoIcone, Icone } from './Icone';
 import { JanelaDeTags } from './JanelaDeTags';
 import { ListaArquivos } from './ListaArquivos';
+import { Selos } from './Marcas';
 import { NovaVersao } from './NovaVersao';
 import { PainelDoGuia } from './PainelDoGuia';
 import { Palco } from './Palco';
@@ -26,14 +28,16 @@ interface Props {
   comGuia: boolean;
   tags: string[];
   arvore: PastaDaBiblioteca[];
+  fila: string[];
+  aoAlternarFila: (versao: string) => void;
   aoTrocar: (versao: string) => void;
   aoFechar: () => void;
   aoMudar: () => Promise<void>;
 }
 
-export function Janela3d({ projeto, versao, comGuia, tags, arvore, aoTrocar, aoFechar, aoMudar }: Props) {
-  const dialogo = useRef<HTMLDialogElement>(null), pedir = usePedido(), { t, medidas, estado: nomeDoEstado } = useLingua();
-  const [tocando, setTocando] = useState(false), [aberta, setAberta] = useState<'tags' | 'mover' | null>(null), [soltos, setSoltos] = useState<File[] | null>(null);
+export function Janela3d({ projeto, versao, comGuia, tags, arvore, fila, aoAlternarFila, aoTrocar, aoFechar, aoMudar }: Props) {
+  const dialogo = useRef<HTMLDialogElement>(null), pedir = usePedido(), { t, medidas } = useLingua();
+  const [tocando, setTocando] = useState(false), [aberta, setAberta] = useState<'tags' | 'mover' | 'versao' | null>(null), [soltos, setSoltos] = useState<File[] | null>(null);
   const [escolhido, setEscolhido] = useState<string | null>(null), [peca, setPeca] = useState<Peca | null>(null), [estado, setEstado] = useState<'lendo' | 'pronto' | 'falhou'>('lendo');
   const v = projeto.versoes.find((x) => x.caminho === versao), modelos = v?.arquivos.filter((a) => a.tipo === 'modelo') ?? [];
   const [guiaAberto, setGuiaAberto] = useState<string | null>(() => (comGuia && v ? guiaDe(v.arquivos)?.caminho ?? null : null)), [cena, setCena] = useState<Cena | null>(null);
@@ -107,13 +111,16 @@ export function Janela3d({ projeto, versao, comGuia, tags, arvore, aoTrocar, aoF
           </aside>}
           <Palco peca={peca} aviso={aviso} chave={caminho} cena={guia ? cena : null} />
           {guia ? <PainelDoGuia key={guia.caminho} caminho={guia.caminho} modificado={guia.modificado} aoMudarCena={setCena} aoFechar={() => setGuiaAberto(null)} /> : <aside>
-            {(montagem || achado) && <div className="acoes">
+            <div className="acoes">
               {montagem && <button type="button" className="forte comIcone" onClick={() => setGuiaAberto(montagem.caminho)}><Icone nome="montar" />{t.comoMontar}</button>}
               {achado && <button type="button" className="comIcone" onClick={() => pedir(() => window.api.abrirDocumento(achado.manual.caminho))}><Icone nome="manual" />{t.manual}{achado.versao !== v && ` (${nomeCurto(achado.versao)})`}</button>}
-            </div>}
-            <h3>{v.pasta ? nomeCurto(v) : t.estaVersao}{v.estado && <span className="estado">{nomeDoEstado(v.estado)}</span>}{v.remix && <span className="estado remix">{t.remix}</span>}</h3>
-            <Editavel key={v.caminho} longo valor={v.resumo} rotulo={t.descricaoDaVersao} vazio={t.semDescricao} travado={parado} aoSalvar={(resumo) => salvar({ versao: { pasta: v.pasta, resumo } })} />
-            {projeto.link && !parado && <label className="marcar"><input type="checkbox" checked={v.remix} onChange={(e) => { const remix = e.target.checked; pedir(() => salvar({ versao: { pasta: v.pasta, remix } })); }} /><span>{t.ehRemix}</span></label>}
+              <button type="button" className="comIcone" aria-pressed={fila.includes(v.caminho)} onClick={() => aoAlternarFila(v.caminho)}><Icone nome="fila" />{fila.includes(v.caminho) ? t.naFila : t.porNaFila}</button>
+            </div>
+            <div className="tituloDosArquivos">
+              <h3 className="comSelos">{v.pasta ? nomeCurto(v) : t.estaVersao}<Selos versao={v} /></h3>
+              {!parado && <BotaoIcone icone="editar" titulo={t.editarVersao} classe="discreto" aoClicar={() => setAberta('versao')} />}
+            </div>
+            <Editavel key={v.caminho} longo semLapis valor={v.resumo} rotulo={t.descricaoDaVersao} vazio={t.semDescricao} travado={parado} aoSalvar={(resumo) => salvar({ versao: { pasta: v.pasta, resumo } })} />
             {arquivo && <div className="tags">
               {arquivo.tags.map((x) => <span key={x} className="tag">{x}</span>)}
               <BotaoIcone icone="tag" titulo={t.escolherTags} aoClicar={() => setAberta('tags')} />
@@ -132,6 +139,7 @@ export function Janela3d({ projeto, versao, comGuia, tags, arvore, aoTrocar, aoF
         </div>
       </dialog>
       {aberta === 'tags' && arquivo && <JanelaDeTags arquivo={arquivo} conhecidas={tags} aoMudar={aoMudar} aoFechar={() => setAberta(null)} />}
+      {aberta === 'versao' && <EditarVersao versao={v} aoSalvar={salvar} aoFechar={() => setAberta(null)} />}
       {soltos && <NovaVersao projeto={projeto} soltos={soltos} aoCriar={async (nova) => { await aoMudar(); irPara(nova); }} aoFechar={() => setSoltos(null)} />}
       {aberta === 'mover' && <JanelaMover projeto={projeto} arvore={arvore} aoMover={async () => { aoFechar(); await aoMudar(); }} aoFechar={() => setAberta(null)} />}
     </>

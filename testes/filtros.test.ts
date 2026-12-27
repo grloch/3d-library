@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest';
+import { alternar, mudarDeLugar } from '../src/renderer/src/fila';
 import { acharManual, agrupar, buscar, contarTags, dentroDe, emOrdem, filtrar, nomeDaPasta, ordenar } from '../src/renderer/src/filtros';
 import type { Projeto, Versao } from '../src/shared/tipos';
 
 const versao = (pasta: string, estado: string, ...arquivos: [string, string[]][]): Versao => ({
-  pasta, estado, caminho: `/${pasta}`, resumo: '', remix: false, capa: null,
+  pasta, estado, caminho: `/${pasta}`, resumo: '', remix: false, marcas: [], capa: null,
   arquivos: arquivos.map(([nome, tags]) => ({ nome, tags, caminho: `/${pasta}/${nome}`, bytes: 1, modificado: 1, id: '', tipo: 'modelo' })),
 });
 const projeto = (nome: string, grupo: string, ...versoes: Versao[]): Projeto => ({ nome, grupo, versoes, caminho: `/${nome}`, descricao: '', nota: '', link: '', dadosComErro: false });
@@ -58,4 +59,10 @@ test('acha o manual em uma versão anterior', () => {
   const p = projeto('P', 'g', versao('v1', 'Original', ['manual/manual.pdf', []]), versao('v2', '', ['manual-do-usuario-A4.pdf', []], ['manual-do-usuario.pdf', []]), versao('v3', '', ['a.stl', []]));
   expect([p.versoes[2], p.versoes[0]].map((v) => acharManual(p, v)?.manual.caminho)).toEqual(['/v2/manual-do-usuario.pdf', '/v1/manual/manual.pdf']);
   expect(acharManual(estante, estante.versoes[0])).toBeNull();
+});
+
+test('muda a ordem da fila de impressão', () => {
+  const f = ['a', 'b', 'c'];
+  expect([mudarDeLugar(f, 'c', 0), mudarDeLugar(f, 'a', 3), mudarDeLugar(f, 'b', 1), mudarDeLugar(f, 'b', 2), mudarDeLugar(f, 'x', 1), mudarDeLugar([], 'x', 0)].map((x) => x.join(''))).toEqual(['cab', 'bca', 'abc', 'abc', 'axbc', 'x']);
+  expect([alternar(f, 'b'), alternar(f, 'd')]).toEqual([['a', 'c'], ['a', 'b', 'c', 'd']]);
 });

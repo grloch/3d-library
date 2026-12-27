@@ -35,11 +35,14 @@ export function Lateral({ filtros, aoFiltrar, total, pastas, tags, ordem, aoMuda
   const visiveis = tags.filter((x) => marcada(x.nome) || chaveDeTexto(x.nome).includes(chaveDeTexto(procura.trim())));
   // Com uma pasta só, ela é o mesmo que "Todos".
   const unica = pastas.filter((p) => p.pasta.nivel === 0).length === 1, menu = unica ? pastas.slice(1) : pastas;
+  const filtrando = filtros.busca.trim() !== '' || filtros.pasta !== null || filtros.tags.length > 0;
+  const limpar = (): void => { aoFiltrar({ busca: '', pasta: null, tags: [] }); setProcura(''); };
   if (!aberto) {
     return (
       <header className="fechado">
         <BotaoIcone icone="expandir" titulo={t.abrirMenu} aoClicar={() => setAberto(true)} />
         {podeAdicionar && <BotaoIcone icone="mais" titulo={t.adicionarModelos} aoClicar={aoAdicionar} />}
+        {filtrando && <BotaoIcone icone="fechar" titulo={t.limparFiltros} aoClicar={limpar} />}
         <BotaoIcone icone="config" titulo={t.configuracoes} aoClicar={aoConfigurar} />
         <BotaoIcone icone="ajuda" titulo={t.ajuda} aoClicar={aoAjudar} />
       </header>
@@ -49,6 +52,7 @@ export function Lateral({ filtros, aoFiltrar, total, pastas, tags, ordem, aoMuda
     <header>
       <div className="topo"><h1>{t.app}</h1><BotaoIcone icone="recolher" titulo={t.fecharMenu} aoClicar={() => setAberto(false)} /></div>
       <input type="search" placeholder={t.buscar} aria-label={t.buscarDica} title={t.buscarDica} value={filtros.busca} onChange={(e) => aoFiltrar({ busca: e.target.value })} />
+      {filtrando && <button type="button" className="comIcone" onClick={limpar}><Icone nome="fechar" />{t.limparFiltros}</button>}
       {podeAdicionar && <button type="button" className="forte comIcone" onClick={aoAdicionar}><Icone nome="mais" />{t.adicionarModelos}</button>}
       {total > 0 && (
         <label className="escolha">

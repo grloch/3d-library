@@ -15,7 +15,7 @@ The installer is not code signed, so Windows SmartScreen may warn about an unkno
 
 ### Updates
 
-The app looks for a new version when it opens and every 4 hours, and downloads it in the background. When it is ready, click **Restart and update**: the app closes, updates and opens again. If you don't click, the update is installed when you close the app.
+The app looks for a new version when it opens, when you go back to its window and every 4 hours, and downloads it in the background. When it is ready, click **Restart and update**: the app closes, updates and opens again. If you don't click, the update is installed when you close the app. **Settings** has a button to check right away.
 
 ## Using it
 
@@ -78,9 +78,15 @@ Open a project and double-click its name, the description on the left or the ver
 
 **Move to another folder** takes the whole project, with every version. If the destination already has a folder with the same name, nothing is moved.
 
-### Downloaded projects and remixes
+### Downloaded projects, remixes and labels
 
-A project with a link to the original shows a link icon on its card. Its other versions are marked as **Remix**, in another color. Uncheck **Remix** on a version that is not one.
+A project with a link to the original shows a link icon on its card.
+
+To mark a version as **Remix**, click the pencil next to its number. The same window has its description, its status and your own labels, such as *Not working*. Create labels and pick their colors in **Settings**.
+
+### Print queue
+
+Click the printer icon on a card, or drag the card to the bottom of the window. The queue shows each piece with its picture, name and version. Drag to change the order, and click the × when a piece is done. It is only a list: nothing is sent to the printer.
 
 ### Assembly guides
 
@@ -140,12 +146,12 @@ Names, descriptions and links are saved in a `projeto.json` file in the project 
   "link": "https://example.com/original",
   "versoes": {
     "v01": { "estado": "Antiga", "resumo": "First try." },
-    "v02": { "estado": "Atual", "resumo": "Wider hook.", "remix": true }
+    "v02": { "estado": "Atual", "resumo": "Wider hook.", "remix": true, "marcas": ["Not working"] }
   }
 }
 ```
 
-The statuses `Original`, `Atual` (current), `Antiga` (old) and `Impressa` (printed) are translated. Any other text is shown as written.
+The statuses `Original`, `Atual` (current) and `Antiga` (old) are translated. Any other text is shown as written.
 
 Folder names and descriptions are saved in a `pasta.json` file in that folder.
 
@@ -197,13 +203,13 @@ To add a language, copy `src/shared/idiomas/en.ts`, translate it and register it
 
 ### Publish a new version
 
-1. Change `version` in `package.json`, for example to `1.1.1`.
+1. Change `version` in `package.json`, for example to `1.2.1`.
 2. Commit, then create and push the tag:
 
 ```powershell
-git commit -am "Version 1.1.1"
-git tag v1.1.1
-git push origin main v1.1.1
+git commit -am "Version 1.2.1"
+git tag v1.2.1
+git push origin main v1.2.1
 ```
 
 GitHub Actions builds the installers and publishes the release. Installed copies pick it up by themselves.

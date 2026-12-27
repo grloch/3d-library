@@ -16,6 +16,7 @@ const DESENHOS = {
   pausar: 'M8 5v14M16 5v14',
   link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
   manual: 'M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14',
+  fila: 'M7 8V3h10v5M7 17H3V8h18v9h-4M7 13h10v8H7z',
   montar: 'M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9',
 } as const;
 export type NomeDoIcone = keyof typeof DESENHOS;

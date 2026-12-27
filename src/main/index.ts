@@ -5,6 +5,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, net, protocol, shell } from 'electron';
 import { ehIdioma } from '../shared/idiomas';
+import { limparMarcas } from '../shared/marcas';
 import { type Adicao, type Biblioteca, type EdicaoDePasta, type EdicaoDeProjeto, type Fonte, ehOrdem, type Importacao, type MudancaDeTags, type PedidoDeVersao, type Preferencias, type TipoArquivo } from '../shared/tipos';
 import { cuidarDasAtualizacoes } from './atualizacao';
 import { Dados } from './dados';
@@ -106,7 +107,7 @@ async function listar(): Promise<Biblioteca> {
   }));
   const projetos = lidas.flatMap((l) => l.projetos), modelos = projetos.flatMap((p) => p.versoes.flatMap((v) => v.arquivos.filter((a) => a.tipo === 'modelo')));
   await dados.etiquetar(modelos);
-  return { pastas: lidas.map((l) => l.pasta), arvore: lidas.flatMap((l) => l.arvore), projetos };
+  return { pastas: lidas.map((l) => l.pasta), arvore: lidas.flatMap((l) => l.arvore), projetos, fila: dados.fila };
 }
 
 const avisarMudanca = (): void => {
@@ -135,10 +136,12 @@ async function mudarPastas(pastas: string[]): Promise<void> {
 }
 
 function registrarPedidos(): void {
-  ipcMain.handle('preferencias', (): Preferencias => ({ idioma: dados.idioma, ordem: dados.ordem, idiomasDoSistema: app.getPreferredSystemLanguages(), versao: app.getVersion() }));
+  ipcMain.handle('preferencias', (): Preferencias => ({ idioma: dados.idioma, ordem: dados.ordem, marcas: dados.marcas, idiomasDoSistema: app.getPreferredSystemLanguages(), versao: app.getVersion() }));
   ipcMain.handle('mudarIdioma', (_e, idioma) => dados.mudar({ idioma: ehIdioma(idioma) ? idioma : 'auto' }));
   ipcMain.handle('mudarOrdem', (_e, ordem) => dados.mudar({ ordem: ehOrdem(ordem) ? ordem : 'nome' }));
+  ipcMain.handle('mudarMarcas', (_e, marcas) => dados.mudar({ marcas: limparMarcas(marcas) }));
   ipcMain.handle('listar', listar);
+  ipcMain.handle('mudarFila', (_e, fila: unknown) => dados.mudar({ fila: Array.isArray(fila) ? [...new Set(fila.filter((x) => typeof x === 'string'))] : [] }));
   ipcMain.handle('escolherPastas', async (_e, titulo) => {
     if (!janela) return;
     const { canceled, filePaths } = await dialog.showOpenDialog(janela, { title: String(titulo), properties: ['openDirectory', 'multiSelections'] });
@@ -182,7 +185,9 @@ function registrarPedidos(): void {
   ipcMain.handle('moverProjeto', async (_e, caminho, destino, novaPasta) => {
     const projeto = await permitidaComoPasta(caminho);
     if (dados.pastas.some((p) => contem(projeto, p))) throw new Error('Esta é uma das pastas escolhidas.');
-    return moverProjeto(projeto, await permitidaComoPasta(destino), String(novaPasta), (c) => shell.trashItem(c));
+    const novo = await moverProjeto(projeto, await permitidaComoPasta(destino), String(novaPasta), (c) => shell.trashItem(c));
+    await dados.levarNaFila(projeto, novo);
+    return novo;
   });
   ipcMain.handle('escolherFontes', async (_e, tipo) => {
     if (!janela) return [];

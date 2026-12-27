@@ -1,6 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { ehLink, ehMontado, VERSAO } from '../shared/nomes';
+import { limparTags } from '../shared/tags';
 import type { Arquivo, PastaDaBiblioteca, Projeto, TipoArquivo, Versao } from '../shared/tipos';
 
 /** Pastas que nunca são lidas. As ocultas (começam com ponto ou cifrão) também ficam de fora. */
@@ -18,7 +19,7 @@ const PROFUNDIDADE_MAXIMA = 10;
 const AO_MESMO_TEMPO = 32;
 
 interface Pasta { nome: string; caminho: string; arquivos: string[]; filhas: Pasta[]; temModelo: boolean }
-interface DadosProjeto { nome?: unknown; descricao?: unknown; nota?: unknown; link?: unknown; automatico?: unknown; versoes?: Record<string, { estado?: unknown; resumo?: unknown; remix?: unknown; adicionada?: unknown } | undefined> }
+interface DadosProjeto { nome?: unknown; descricao?: unknown; nota?: unknown; link?: unknown; automatico?: unknown; versoes?: Record<string, { estado?: unknown; resumo?: unknown; remix?: unknown; marcas?: unknown; adicionada?: unknown } | undefined> }
 interface Achado { caminho: string; relativo: string }
 
 const ordenar = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true });
@@ -56,7 +57,7 @@ async function montarVersao(pasta: string, caminho: string, achados: Achado[], d
     return m && { nome: relativo, caminho: c, ...m, tipo: tipoDe(c), tags: [] };
   })).filter((a) => a !== null);
   const modelos = arquivos.filter((a) => a.tipo === 'modelo'), info = dados.versoes?.[pasta];
-  return { pasta, caminho, arquivos, estado: texto(info?.estado), resumo: texto(info?.resumo), remix: info?.remix === true, capa: (modelos.find((a) => ehMontado(a.nome)) ?? modelos.find((a) => STL.test(a.nome)) ?? modelos[0])?.caminho ?? null };
+  return { pasta, caminho, arquivos, estado: texto(info?.estado), resumo: texto(info?.resumo), remix: info?.remix === true, marcas: Array.isArray(info?.marcas) ? limparTags(info.marcas.filter((m) => typeof m === 'string')) : [], capa: (modelos.find((a) => ehMontado(a.nome)) ?? modelos.find((a) => STL.test(a.nome)) ?? modelos[0])?.caminho ?? null };
 }
 
 async function lerDados(p: Pasta, nome = DADOS): Promise<{ dados: DadosProjeto; comErro: boolean }> {
@@ -98,8 +99,7 @@ async function interpretar(inteira: Pasta, grupo: string, pai: string, nivel: nu
   const criadas = await Promise.all(novas.map((f) => montarVersao(f.nome, f.caminho, todos(f), dados)));
   const projeto = (dela: Versao[], versoes = [...dela, ...criadas]): Projeto => ({
     caminho: p.caminho, grupo, dadosComErro: comErro, link,
-    // Com um link, o original é de outra pessoa: as outras versões são remix, a não ser que o arquivo diga que não.
-    versoes: versoes.map((v) => ({ ...v, remix: v.remix || (link !== '' && versoes.length > 1 && v.estado.toLowerCase() !== 'original' && dados.versoes?.[v.pasta]?.remix !== false) })),
+    versoes,
     nome: texto(dados.nome) || (generica(p) && pai ? pai : p.nome), descricao: texto(dados.descricao), nota: texto(dados.nota),
   });
   if (comVersoes) {

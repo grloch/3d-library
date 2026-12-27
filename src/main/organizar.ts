@@ -3,6 +3,7 @@ import { access, copyFile, cp, mkdir, readdir, readFile, rename, rm, stat, write
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { type UnzipFileInfo, unzip } from 'fflate';
 import { ehLink, paraPasta, sugerirNome, VERSAO } from '../shared/nomes';
+import { limparTags } from '../shared/tags';
 import type { Adicao, EdicaoDePasta, EdicaoDeProjeto, Fonte, PedidoDeVersao, ResultadoDaAdicao } from '../shared/tipos';
 import { contem } from './pastas';
 import { DADOS, DADOS_DA_PASTA, DOCUMENTO, GUIA, ignorada, MODELO } from './varredura';
@@ -38,6 +39,11 @@ function por(em: Objeto, chave: string, valor: string | undefined): void {
   else delete em[chave];
 }
 
+/** Só uma versão é a atual: as outras que estavam assim viram antigas. */
+function aposentarAtual(versoes: Objeto, menos: string): void {
+  for (const [k, v] of Object.entries(versoes)) if (k !== menos && ehObjeto(v) && typeof v.estado === 'string' && v.estado.toLowerCase() === 'atual') versoes[k] = { ...v, estado: 'Antiga' };
+}
+
 export async function editarProjeto(pasta: string, m: EdicaoDeProjeto, automatico = true): Promise<void> {
   const arquivo = join(pasta, DADOS), antes = await lerParaEditar(arquivo);
   // Criado pelo programa: não pode mudar o jeito como as pastas de dentro são entendidas.
@@ -51,6 +57,8 @@ export async function editarProjeto(pasta: string, m: EdicaoDeProjeto, automatic
     por(v, 'resumo', m.versao.resumo);
     por(v, 'estado', m.versao.estado);
     if (m.versao.remix !== undefined) v.remix = m.versao.remix;
+    if (m.versao.marcas) { const marcas = limparTags(m.versao.marcas); if (marcas.length) v.marcas = marcas; else delete v.marcas; }
+    if (m.versao.estado?.trim().toLowerCase() === 'atual') aposentarAtual(versoes, m.versao.pasta);
     versoes[m.versao.pasta] = v;
     d.versoes = versoes;
   }
@@ -216,8 +224,8 @@ export async function novaVersao(projeto: string, p: PedidoDeVersao, fontes: Rea
   const anotar = p.semVersoes || Object.values(antigas).some((v) => ehObjeto(v) && v.adicionada === true);
   const versoes: Objeto = { ...antigas };
   if (p.semVersoes) { const base = ehObjeto(antigas['']) ? antigas[''] : {}; versoes[''] = { estado: 'Original', ...base }; }
-  if (p.atual) for (const [k, v] of Object.entries(versoes)) if (ehObjeto(v) && typeof v.estado === 'string' && v.estado.toLowerCase() === 'atual') versoes[k] = { ...v, estado: 'Antiga' };
-  versoes[pasta] = { ...(p.atual && { estado: 'Atual' }), ...(p.resumo.trim() && { resumo: p.resumo.trim() }), ...(anotar && { adicionada: true }) };
+  if (p.atual) aposentarAtual(versoes, pasta);
+  versoes[pasta] = { ...(p.atual && { estado: 'Atual' }), ...(p.resumo.trim() && { resumo: p.resumo.trim() }), ...(p.remix && { remix: true }), ...(p.marcas.length && { marcas: limparTags(p.marcas) }), ...(anotar && { adicionada: true }) };
   await gravarJson(join(projeto, DADOS), { ...(dados ?? { automatico: true }), versoes });
   return versao;
 }

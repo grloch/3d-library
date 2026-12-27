@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Marca } from '../../shared/marcas';
 import { chaveDeTexto } from '../../shared/tags';
 import type { Biblioteca, PastaDaBiblioteca, Preferencias } from '../../shared/tipos';
 import { Adicionar } from './componentes/Adicionar';
@@ -8,10 +9,13 @@ import { CartaoProjeto } from './componentes/CartaoProjeto';
 import { BotaoPastas, Configuracoes } from './componentes/Configuracoes';
 import { EditarPasta } from './componentes/EditarPasta';
 import { BotaoIcone } from './componentes/Icone';
+import { Fila } from './componentes/Fila';
 import { Janela3d } from './componentes/Janela3d';
 import { Lateral } from './componentes/Lateral';
 import { agrupar, contarTags, dentroDe, filtrar, type Filtros, nomeDaPasta, ordenar } from './filtros';
+import { alternar } from './fila';
 import { ContextoDaLingua, criarLingua } from './idioma';
+import { ContextoDasMarcas } from './marcas';
 import { Recado } from './recado';
 
 const TEMPO_DO_RECADO_MS = 2600;
@@ -19,14 +23,17 @@ const SEM_FILTROS: Filtros = { busca: '', pasta: null, tags: [] };
 /** A janela aberta pelo menu. */
 type Aberta = { tipo: 'ajuda' | 'configuracoes' } | { tipo: 'adicionar'; soltos: File[] } | { tipo: 'pasta'; pasta: PastaDaBiblioteca };
 
-const VAZIA: Biblioteca = { pastas: [], arvore: [], projetos: [] };
+const VAZIA: Biblioteca = { pastas: [], arvore: [], projetos: [], fila: [] };
 
 export function App({ inicio }: { inicio: Preferencias }) {
   const [escolha, setEscolha] = useState(inicio.idioma), lingua = useMemo(() => criarLingua(escolha, inicio.idiomasDoSistema), [escolha, inicio]), { t } = lingua;
+  const [marcas, setMarcas] = useState(inicio.marcas), emUso = useMemo<Marca[]>(() => marcas ?? [{ nome: t.marcasIniciais[0], cor: 'vermelho' }, { nome: t.marcasIniciais[1], cor: 'amarelo' }], [marcas, t]);
   const [ordem, setOrdem] = useState(inicio.ordem);
   const [biblioteca, setBiblioteca] = useState<Biblioteca | null>(null), [filtros, setFiltros] = useState(SEM_FILTROS);
   const [aberto, setAberto] = useState<{ projeto: string; versao: string; guia: boolean } | null>(null), [recado, setRecado] = useState({ texto: '', ver: false });
   const [janela, setJanela] = useState<Aberta | null>(null), balao = useRef<HTMLDivElement>(null);
+  const [arrastando, setArrastando] = useState(false);
+  const mudarFila = (nova: string[]): void => { setBiblioteca((b) => b && { ...b, fila: nova }); void window.api.mudarFila(nova); };
   const espera = useRef(0), leitura = useRef(0);
 
   const avisar = useCallback((texto: string) => {
@@ -52,7 +59,7 @@ export function App({ inicio }: { inicio: Preferencias }) {
   }, [listar]);
   useEffect(() => { document.documentElement.lang = lingua.idioma; document.title = t.app; }, [lingua, t]);
 
-  const { pastas, arvore, projetos } = biblioteca ?? VAZIA;
+  const { pastas, arvore, projetos, fila } = biblioteca ?? VAZIA;
   const tags = useMemo(() => contarTags(projetos), [projetos]);
   // Uma pasta ou uma tag que deixou de existir não pode esconder tudo.
   const valendo = useMemo<Filtros>(() => ({
@@ -67,6 +74,7 @@ export function App({ inicio }: { inicio: Preferencias }) {
 
   return (
     <ContextoDaLingua value={lingua}>
+     <ContextoDasMarcas value={emUso}>
       <Recado value={avisar}>
         <div className="pagina" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const soltos = [...e.dataTransfer.files]; if (soltos.length && arvore.length) setJanela({ tipo: 'adicionar', soltos }); }}>
           <Lateral
@@ -85,19 +93,21 @@ export function App({ inicio }: { inicio: Preferencias }) {
               <div key={pasta.caminho} className="grupo">
                 <div className="assunto"><h2>{nomeDaPasta(pasta)}</h2><BotaoIcone icone="editar" titulo={t.editarPasta(nomeDaPasta(pasta))} classe="discreto" aoClicar={() => setJanela({ tipo: 'pasta', pasta })} /></div>
                 {pasta.descricao && <p className="descricao">{pasta.descricao}</p>}
-                <div className="lista">{lista.map((p) => <CartaoProjeto key={p.caminho} projeto={p} aoAbrir={(versao, guia = false) => setAberto({ projeto: p.caminho, versao, guia })} aoEscolherTag={(x) => mudarFiltros({ tags: [x] })} />)}</div>
+                <div className="lista">{lista.map((p) => <CartaoProjeto key={p.caminho} projeto={p} aoAbrir={(versao, guia = false) => setAberto({ projeto: p.caminho, versao, guia })} aoEscolherTag={(x) => mudarFiltros({ tags: [x] })} fila={fila} aoAlternarFila={(v) => mudarFila(alternar(fila, v))} aoArrastar={setArrastando} />)}</div>
               </div>
             ))}</div>
           </main>
         </div>
+        <Fila projetos={projetos} fila={fila} recebendo={arrastando} aoMudar={mudarFila} aoAbrir={(projeto, versao) => setAberto({ projeto, versao, guia: false })} />
         <Atualizador />
-        {aberto && projetoAberto && <Janela3d key={aberto.projeto} projeto={projetoAberto} versao={aberto.versao} comGuia={aberto.guia} tags={tags.map((x) => x.nome)} arvore={arvore} aoTrocar={trocar} aoFechar={fechar} aoMudar={listar} />}
+        {aberto && projetoAberto && <Janela3d key={aberto.projeto} projeto={projetoAberto} versao={aberto.versao} comGuia={aberto.guia} tags={tags.map((x) => x.nome)} arvore={arvore} fila={fila} aoAlternarFila={(v) => mudarFila(alternar(fila, v))} aoTrocar={trocar} aoFechar={fechar} aoMudar={listar} />}
         {janela?.tipo === 'ajuda' && <Ajuda aoFechar={fecharJanela} />}
-        {janela?.tipo === 'configuracoes' && <Configuracoes pastas={pastas} temTags={tags.length > 0} escolha={escolha} versao={inicio.versao} aoMudarIdioma={(i) => { setEscolha(i); void window.api.mudarIdioma(i); }} aoMudar={listar} aoFechar={fecharJanela} />}
+        {janela?.tipo === 'configuracoes' && <Configuracoes pastas={pastas} temTags={tags.length > 0} escolha={escolha} versao={inicio.versao} aoMudarIdioma={(i) => { setEscolha(i); void window.api.mudarIdioma(i); }} aoMudarMarcas={(m) => { setMarcas(m); void window.api.mudarMarcas(m); }} aoMudar={listar} aoFechar={fecharJanela} />}
         {janela?.tipo === 'adicionar' && <Adicionar arvore={arvore} pasta={valendo.pasta} soltos={janela.soltos} aoMudar={listar} aoFechar={fecharJanela} />}
         {janela?.tipo === 'pasta' && <EditarPasta pasta={janela.pasta} aoMudar={listar} aoFechar={fecharJanela} />}
         <div ref={balao} popover="manual" className={recado.ver ? 'recado ver' : 'recado'} role="status">{recado.texto}</div>
       </Recado>
+     </ContextoDasMarcas>
     </ContextoDaLingua>
   );
 }

@@ -16,7 +16,7 @@ What works today, what comes next and what to know before changing the code. The
 - [x] Assembly guides in Markdown, with the parts moving into place in 3D (1.0.4)
 - [x] English, Portuguese and Spanish, following the computer's language
 - [x] Installers for Windows and Linux, built by CI
-- [x] Automatic updates: close, update and open again (written, not yet tried with a published version)
+- [x] Automatic updates: close, update and open again (tried from 1.0.4 to 1.1.0)
 
 ## Done (1.1)
 
@@ -30,6 +30,13 @@ What works today, what comes next and what to know before changing the code. The
 - [x] Tag window, slideshow of the parts, manual button, and the view back to the start when the part changes
 - [x] Help for first-time users, in the three languages
 
+## Done (1.2)
+
+- [x] Labels for versions, created in Settings, with remix chosen by hand when editing the version
+- [x] Print queue, by hand: a list to order by dragging
+- [x] Button to clear the filters, and a spinner while a tag is saved
+- [x] Look for updates when going back to the window, and a button for it in Settings
+
 ## Now: confirm 1.0 on Windows
 
 1.0.2 is the first published version: the releases of the two tags before it stopped on a failing test. The app opens and shows, tags and watches models on Windows. These still need a check:
@@ -38,7 +45,6 @@ What works today, what comes next and what to know before changing the code. The
 - [ ] Folder picker with several folders selected
 - [ ] **Open folder** and opening PDF and HTML files
 - [ ] Install from `3D-Library-Setup-x.y.z.exe`
-- [ ] Full update cycle from one published version to the next
 - [ ] `start.bat` and `dev.bat`
 
 ## Next

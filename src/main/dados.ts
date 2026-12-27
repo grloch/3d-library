@@ -1,16 +1,18 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, open, readFile, rename, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { ehIdioma } from '../shared/idiomas';
+import { limparMarcas, type Marca } from '../shared/marcas';
 import { chaveDeTexto, limparTags } from '../shared/tags';
 import { type Arquivo, ehOrdem, type EscolhaDeIdioma, type MudancaDeTags, type Ordem } from '../shared/tipos';
+import { contem } from './pastas';
 import { emLotes } from './varredura';
 
 /** Trecho do começo e do fim do arquivo que entra na impressão rápida. */
 const TRECHO = 64 * 1024;
 
-interface Configuracao { pastas: string[]; idioma: EscolhaDeIdioma; ordem: Ordem }
+interface Configuracao { pastas: string[]; idioma: EscolhaDeIdioma; ordem: Ordem; marcas: Marca[] | null; fila: string[] }
 type Lugar = Pick<Arquivo, 'caminho' | 'bytes' | 'modificado' | 'id'>;
 
 /** Tags de um conteúdo e os lugares onde ele foi visto. Cópias idênticas dividem a mesma etiqueta. */
@@ -60,10 +62,10 @@ const porLugar = (e: Etiqueta, a: Lugar): void => { tirarLugar(e, a.caminho); e.
 
 /** Configuração e tags do usuário, guardadas na pasta de dados do programa e nunca nas pastas dele. */
 export class Dados {
-  private config: Configuracao = { pastas: [], idioma: 'auto', ordem: 'nome' };
+  private config: Configuracao = { pastas: [], idioma: 'auto', ordem: 'nome', marcas: null, fila: [] };
   private etiquetas: Etiqueta[] = [];
   private readonly impressoes = new Map<string, string>();
-  private fila: Promise<void> = Promise.resolve();
+  private gravacoes: Promise<void> = Promise.resolve();
   private trava: Promise<unknown> = Promise.resolve();
 
   private constructor(private readonly onde: string) {}
@@ -74,6 +76,8 @@ export class Dados {
     if (Array.isArray(c?.pastas)) d.config.pastas = c.pastas.filter((p) => typeof p === 'string');
     if (ehIdioma(c?.idioma)) d.config.idioma = c.idioma;
     if (ehOrdem(c?.ordem)) d.config.ordem = c.ordem;
+    d.config.fila = textos(c?.fila);
+    d.config.marcas = limparMarcas(c?.marcas);
     d.etiquetas = lerEtiquetas(await lerJson(join(onde, 'tags.json')));
     return d;
   }
@@ -81,10 +85,18 @@ export class Dados {
   get pastas(): readonly string[] { return this.config.pastas; }
   get idioma(): EscolhaDeIdioma { return this.config.idioma; }
   get ordem(): Ordem { return this.config.ordem; }
+  get fila(): string[] { return [...this.config.fila]; }
+  get marcas(): Marca[] | null { return this.config.marcas; }
 
   mudar(parte: Partial<Configuracao>): Promise<void> {
     this.config = { ...this.config, ...parte };
     return this.gravar('config.json', this.config);
+  }
+
+  /** Um projeto que mudou de pasta continua na fila. */
+  async levarNaFila(de: string, para: string): Promise<void> {
+    const fila = this.config.fila.map((x) => (contem(de, x) ? join(para, relative(de, x)) : x));
+    if (fila.some((x, i) => x !== this.config.fila[i])) await this.mudar({ fila });
   }
 
   /** Preenche as tags de todos os modelos da biblioteca e anota os que mudaram de lugar ou de conteúdo. */
@@ -231,12 +243,12 @@ export class Dados {
   /** Uma gravação por vez, sempre em um arquivo novo que troca de lugar com o antigo. */
   private gravar(nome: string, dados: unknown): Promise<void> {
     const destino = join(this.onde, nome), texto = `${JSON.stringify(dados, null, 2)}\n`;
-    const vez = this.fila.then(async () => {
+    const vez = this.gravacoes.then(async () => {
       await mkdir(dirname(destino), { recursive: true });
       await writeFile(`${destino}.novo`, texto);
       await rename(`${destino}.novo`, destino);
     });
-    this.fila = vez.catch(() => undefined);
+    this.gravacoes = vez.catch(() => undefined);
     return vez;
   }
 }

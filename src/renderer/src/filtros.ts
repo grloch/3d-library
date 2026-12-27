@@ -40,7 +40,7 @@ export function buscar(projetos: Projeto[], busca: string): Projeto[] {
   if (!termos.length) return projetos;
   return projetos.filter((p) => {
     const tags = chaveDeTexto(p.versoes.flatMap(tagsDaVersao).join('\n'));
-    const texto = chaveDeTexto([p.grupo, p.nome, p.caminho.split(/[\\/]/).at(-1), p.descricao, p.nota, ...p.versoes.flatMap((v) => [v.pasta, v.estado, v.resumo, ...v.arquivos.map((a) => a.nome)])].join('\n'));
+    const texto = chaveDeTexto([p.grupo, p.nome, p.caminho.split(/[\\/]/).at(-1), p.descricao, p.nota, ...p.versoes.flatMap((v) => [v.pasta, v.estado, v.resumo, v.remix ? 'remix' : '', ...v.marcas, ...v.arquivos.map((a) => a.nome)])].join('\n'));
     return termos.every((x) => (x.startsWith('#') ? tags.includes(x.slice(1)) : texto.includes(x) || tags.includes(x)));
   });
 }

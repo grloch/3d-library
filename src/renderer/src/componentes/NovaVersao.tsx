@@ -4,6 +4,7 @@ import { useLingua } from '../idioma';
 import { usePedido } from '../recado';
 import { CopiarOuRecortar, ListaDeFontes, SoltarFontes } from './Fontes';
 import { Janela } from './Janela';
+import { EscolherMarcas } from './Marcas';
 
 interface Props {
   projeto: Projeto;
@@ -17,7 +18,7 @@ interface Props {
 export function NovaVersao({ projeto, soltos, aoCriar, aoFechar }: Props) {
   const { t } = useLingua(), pedir = usePedido(), recebidos = useRef(false);
   const [fontes, setFontes] = useState<Fonte[]>([]), [nome, setNome] = useState(''), [resumo, setResumo] = useState('');
-  const [atual, setAtual] = useState(true), [mover, setMover] = useState(false), [indo, setIndo] = useState(false), [erro, setErro] = useState('');
+  const [atual, setAtual] = useState(true), [mover, setMover] = useState(false), [escolha, setEscolha] = useState({ remix: projeto.link !== '', marcas: [] as string[] }), [indo, setIndo] = useState(false), [erro, setErro] = useState('');
 
   const pegar = (pedido: Promise<Fonte[]>): void => pedir(async () => {
     setIndo(true);
@@ -37,7 +38,7 @@ export function NovaVersao({ projeto, soltos, aoCriar, aoFechar }: Props) {
     pedir(async () => {
       setIndo(true);
       try {
-        const versao = await window.api.novaVersao(projeto.caminho, { fontes: fontes.map((f) => f.id), nome, resumo, atual, mover, semVersoes: projeto.versoes.every((v) => !v.pasta) });
+        const versao = await window.api.novaVersao(projeto.caminho, { fontes: fontes.map((f) => f.id), nome, resumo, atual, mover, ...escolha, semVersoes: projeto.versoes.every((v) => !v.pasta) });
         aoFechar();
         await aoCriar(versao);
         return t.versaoCriada;
@@ -53,6 +54,7 @@ export function NovaVersao({ projeto, soltos, aoCriar, aoFechar }: Props) {
         <label className="escolha">{t.oQueMudou}<input value={nome} placeholder={t.oQueMudouExemplo} onChange={(e) => setNome(e.target.value)} /></label>
         <label className="escolha">{t.descricaoDaVersao}<textarea rows={2} value={resumo} placeholder={t.opcional} onChange={(e) => setResumo(e.target.value)} /></label>
         <label className="marcar"><input type="checkbox" checked={atual} onChange={(e) => setAtual(e.target.checked)} /><span>{t.marcarAtual}<small>{t.marcarAtualDica}</small></span></label>
+        <EscolherMarcas {...escolha} aoMudar={setEscolha} />
         <CopiarOuRecortar mover={mover} aoMudar={setMover} />
         <div className="acoes fim"><button type="submit" className="forte" disabled={!fontes.length || indo}>{indo ? t.adicionando : t.novaVersao}</button></div>
       </form>

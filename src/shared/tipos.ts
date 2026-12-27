@@ -1,4 +1,5 @@
 import type { Idioma } from './idiomas';
+import type { Marca } from './marcas';
 
 export type TipoArquivo = 'modelo' | 'guia' | 'documento' | 'outro';
 
@@ -22,6 +23,8 @@ export interface Versao {
   resumo: string;
   /** Modificada a partir de um projeto de outra pessoa. */
   remix: boolean;
+  /** Nomes das marcas postas pelo usuário, como "Não funcional". */
+  marcas: string[];
   /** Caminho do modelo que vira a capa e abre primeiro. */
   capa: string | null;
   arquivos: Arquivo[];
@@ -44,7 +47,7 @@ export interface EdicaoDeProjeto {
   nome?: string;
   descricao?: string;
   link?: string;
-  versao?: { pasta: string; resumo?: string; estado?: string; remix?: boolean };
+  versao?: { pasta: string; resumo?: string; estado?: string; remix?: boolean; marcas?: string[] };
 }
 export interface EdicaoDePasta { nome?: string; descricao?: string }
 
@@ -76,6 +79,8 @@ export interface PedidoDeVersao {
   /** Marca como Atual. A que era a atual vira Antiga. */
   atual: boolean;
   mover: boolean;
+  remix: boolean;
+  marcas: string[];
   /** O projeto ainda não tem pastas de versão. */
   semVersoes: boolean;
 }
@@ -98,11 +103,15 @@ export interface Biblioteca {
   /** As pastas com projetos, cada uma logo depois da que a contém. */
   arvore: PastaDaBiblioteca[];
   projetos: Projeto[];
+  /** Fila de impressão: caminhos de versões, na ordem. É só uma lista, nada é enviado à impressora. */
+  fila: string[];
 }
 
 export interface Preferencias {
   idioma: EscolhaDeIdioma;
   ordem: Ordem;
+  /** Nulo até o usuário mudar as que vêm com o programa. */
+  marcas: Marca[] | null;
   /** Idiomas do computador, em ordem de preferência. */
   idiomasDoSistema: string[];
   versao: string;
@@ -110,12 +119,16 @@ export interface Preferencias {
 
 export type Atualizacao = { estado: 'nenhuma' } | { estado: 'baixando'; porcento: number } | { estado: 'pronta'; versao: string };
 
+export type Procura = 'nova' | 'ultima' | 'falhou';
+
 /** O que a tela pode pedir ao processo principal. */
 export interface Api {
   preferencias(): Promise<Preferencias>;
   mudarIdioma(idioma: EscolhaDeIdioma): Promise<void>;
   mudarOrdem(ordem: Ordem): Promise<void>;
+  mudarMarcas(marcas: Marca[]): Promise<void>;
   listar(): Promise<Biblioteca>;
+  mudarFila(fila: string[]): Promise<void>;
   /** Abre a janela do sistema para escolher uma ou várias pastas. */
   escolherPastas(titulo: string): Promise<void>;
   /** Tira a pasta da lista. Não mexe nos arquivos dela. */
@@ -154,6 +167,7 @@ export interface Api {
   abrirLink(endereco: string): Promise<void>;
   copiarCaminho(caminho: string): Promise<void>;
   atualizacao(): Promise<Atualizacao>;
+  procurarAtualizacao(): Promise<Procura>;
   /** Fecha o app, instala a versão baixada e abre de novo. */
   instalarAtualizacao(): Promise<void>;
   aoMudar(avisar: () => void): () => void;

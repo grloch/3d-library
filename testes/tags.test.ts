@@ -129,3 +129,11 @@ test('importa uma cópia do formato antigo e recusa o que não é de tags', asyn
   expect(await b.importar(JSON.stringify({ [antiga]: { tags: ['x'], caminho: '/outro/a.stl' } }))).toBe(1);
   expect(await b.listar()).toEqual({ 'a.stl': ['x'] });
 });
+
+test('a fila de impressão acompanha um projeto que muda de pasta', async () => {
+  const onde = await criar({}), a = join(onde, 'a'), b = join(onde, 'ab');
+  const d = await Dados.abrir(onde);
+  await d.mudar({ fila: [join(a, 'v1'), b] });
+  await d.levarNaFila(a, join(onde, 'novo', 'a'));
+  expect((await Dados.abrir(onde)).fila).toEqual([join(onde, 'novo', 'a', 'v1'), b]);
+});

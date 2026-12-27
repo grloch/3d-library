@@ -10,6 +10,8 @@ interface Props {
   /** Um texto de várias linhas. Enter grava; Shift e Enter pulam a linha. */
   longo?: boolean;
   travado?: boolean;
+  /** Só com dois cliques, quando já há outro lápis por perto. */
+  semLapis?: boolean;
   /** Pode devolver um aviso para mostrar. */
   aoSalvar: (texto: string) => Promise<string | void>;
   /** Como mostrar o valor. Sem isto, é só o texto. */
@@ -17,7 +19,7 @@ interface Props {
 }
 
 /** Texto que vira um campo com dois cliques, ou pelo lápis. */
-export function Editavel({ valor, rotulo, vazio, longo, travado, aoSalvar, children }: Props) {
+export function Editavel({ valor, rotulo, vazio, longo, travado, semLapis, aoSalvar, children }: Props) {
   const { t } = useLingua(), pedir = usePedido(), [rascunho, setRascunho] = useState<string | null>(null);
   const salvar = (): void => {
     if (rascunho === null) return;
@@ -37,7 +39,7 @@ export function Editavel({ valor, rotulo, vazio, longo, travado, aoSalvar, child
   return (
     <div className="editavel" title={travado ? undefined : t.doisCliques} onDoubleClick={() => { if (!travado) setRascunho(valor); }}>
       <div className={valor ? 'texto' : 'texto vazio'}>{valor ? children ?? valor : vazio}</div>
-      {!travado && <BotaoIcone icone="editar" titulo={t.editar(rotulo)} classe="discreto" aoClicar={() => setRascunho(valor)} />}
+      {!travado && !semLapis && <BotaoIcone icone="editar" titulo={t.editar(rotulo)} classe="discreto" aoClicar={() => setRascunho(valor)} />}
     </div>
   );
 }
