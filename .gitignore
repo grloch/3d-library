@@ -155,3 +155,12 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# 3D Library
+node_modules/
+out/
+dist/
+*.log
+.yarn/*
+!.yarn/releases/
+_to_delete/

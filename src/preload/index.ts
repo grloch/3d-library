@@ -1,0 +1,31 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import type { Api, Atualizacao } from '../shared/tipos';
+
+const api: Api = {
+  preferencias: () => ipcRenderer.invoke('preferencias'),
+  mudarIdioma: (idioma) => ipcRenderer.invoke('mudarIdioma', idioma),
+  listar: () => ipcRenderer.invoke('listar'),
+  escolherPastas: (titulo) => ipcRenderer.invoke('escolherPastas', titulo),
+  removerPasta: (caminho) => ipcRenderer.invoke('removerPasta', caminho),
+  gravarTags: (caminho, tags) => ipcRenderer.invoke('gravarTags', caminho, tags),
+  lerModelo: (caminho) => ipcRenderer.invoke('lerModelo', caminho),
+  lerCapa: (caminho) => ipcRenderer.invoke('lerCapa', caminho),
+  gravarCapa: (caminho, png) => ipcRenderer.invoke('gravarCapa', caminho, png),
+  abrirPasta: (caminho) => ipcRenderer.invoke('abrirPasta', caminho),
+  abrirDocumento: (caminho) => ipcRenderer.invoke('abrirDocumento', caminho),
+  copiarCaminho: (caminho) => ipcRenderer.invoke('copiarCaminho', caminho),
+  atualizacao: () => ipcRenderer.invoke('atualizacao'),
+  instalarAtualizacao: () => ipcRenderer.invoke('instalarAtualizacao'),
+  aoAtualizar: (avisar) => {
+    const ouvir = (_e: unknown, a: Atualizacao): void => avisar(a);
+    ipcRenderer.on('atualizou', ouvir);
+    return () => ipcRenderer.off('atualizou', ouvir);
+  },
+  aoMudar: (avisar) => {
+    const ouvir = (): void => avisar();
+    ipcRenderer.on('mudou', ouvir);
+    return () => ipcRenderer.off('mudou', ouvir);
+  },
+};
+
+contextBridge.exposeInMainWorld('api', api);

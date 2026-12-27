@@ -1,0 +1,24 @@
+appId: com.grloch.library3d
+productName: 3D Library
+files:
+  - out/**
+  - package.json
+# Where the app looks for new versions. The repository must be public.
+publish:
+  provider: github
+  owner: grloch
+  repo: 3d-library
+  releaseType: release
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+# One click, no questions, no administrator: this is what lets updates install silently.
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: 3D-Library-Setup-${version}.${ext}
+linux:
+  target: AppImage
+  category: Graphics
+  artifactName: 3D-Library-${version}.${ext}

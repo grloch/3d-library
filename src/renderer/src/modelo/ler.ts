@@ -1,0 +1,77 @@
+import { strFromU8, unzipSync } from 'fflate';
+
+/** Triângulos soltos: 9 números por triângulo, em milímetros. */
+export type Triangulos = Float32Array<ArrayBuffer>;
+type Matriz = readonly number[];
+
+interface Uso { chave: string; matriz: Matriz }
+interface Objeto { pontos: number[]; faces: number[]; partes: Uso[] }
+
+const IDENTIDADE: Matriz = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
+const PRINCIPAL = '/3d/3dmodel.model';
+const CABECALHO_STL = 84;
+const REGISTRO_STL = 50;
+const NIVEIS_MAXIMOS = 20;
+const MARCA = /<(?:\w+:)?(object|vertex|triangle|component|item)\b([^>]*)>/g;
+const ATRIBUTO = /([\w:]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+
+export function lerModelo(nome: string, bytes: Uint8Array<ArrayBuffer>): Triangulos {
+  return /\.3mf$/i.test(nome) ? ler3mf(bytes) : lerStl(bytes);
+}
+
+function lerStl(b: Uint8Array<ArrayBuffer>): Triangulos {
+  const dados = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const n = b.length >= CABECALHO_STL ? dados.getUint32(80, true) : 0;
+  if (n && CABECALHO_STL + REGISTRO_STL * n === b.length) {
+    const v = new Float32Array(n * 9);
+    for (let t = 0; t < n; t++) for (let i = 0; i < 9; i++) v[9 * t + i] = dados.getFloat32(CABECALHO_STL + REGISTRO_STL * t + 12 + 4 * i, true);
+    return v;
+  }
+  const v: number[] = [];
+  for (const m of new TextDecoder().decode(b).matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/gi)) v.push(Number(m[1]), Number(m[2]), Number(m[3]));
+  return new Float32Array(v);
+}
+
+function matrizDe(texto: string | undefined): Matriz {
+  const m = texto?.trim().split(/\s+/).map(Number);
+  return m?.length === 12 ? m : IDENTIDADE;
+}
+
+function ler3mf(bytes: Uint8Array): Triangulos {
+  const objetos = new Map<string, Objeto>();
+  const itens: Uso[] = [];
+  for (const [nome, dados] of Object.entries(unzipSync(bytes, { filter: (a) => /\.model$/i.test(a.name) }))) {
+    const aqui = `/${nome.replace(/^\/+/, '')}`.toLowerCase();
+    let objeto: Objeto | null = null;
+    for (const [, marca, texto] of strFromU8(dados).matchAll(MARCA)) {
+      const a: Record<string, string> = {};
+      for (const x of texto.matchAll(ATRIBUTO)) a[x[1].replace(/^.*:/, '')] = x[2] ?? x[3];
+      if (marca === 'object') objetos.set(`${aqui}#${a.id}`, (objeto = { pontos: [], faces: [], partes: [] }));
+      else if (marca === 'vertex') objeto?.pontos.push(Number(a.x), Number(a.y), Number(a.z));
+      else if (marca === 'triangle') objeto?.faces.push(Number(a.v1), Number(a.v2), Number(a.v3));
+      else {
+        const uso: Uso = { chave: `${(a.path ?? aqui).toLowerCase()}#${a.objectid}`, matriz: matrizDe(a.transform) };
+        if (marca === 'component') objeto?.partes.push(uso);
+        else if (aqui === PRINCIPAL) itens.push(uso);
+      }
+    }
+  }
+  const v: number[] = [];
+  for (const uso of itens) juntar(objetos, uso, IDENTIDADE, v, 0);
+  return new Float32Array(v);
+}
+
+function juntar(objetos: Map<string, Objeto>, uso: Uso, fora: Matriz, v: number[], nivel: number): void {
+  const o = objetos.get(uso.chave);
+  if (!o || nivel > NIVEIS_MAXIMOS) return;
+  const u = uso.matriz;
+  const m = Array.from({ length: 12 }, (_, k) => {
+    const l = 3 * Math.floor(k / 3), i = k % 3;
+    return u[l] * fora[i] + u[l + 1] * fora[3 + i] + u[l + 2] * fora[6 + i] + (l === 9 ? fora[9 + i] : 0);
+  });
+  for (const f of o.faces) {
+    const x = o.pontos[3 * f], y = o.pontos[3 * f + 1], z = o.pontos[3 * f + 2];
+    for (let i = 0; i < 3; i++) v.push(x * m[i] + y * m[3 + i] + z * m[6 + i] + m[9 + i]);
+  }
+  for (const parte of o.partes) juntar(objetos, parte, m, v, nivel + 1);
+}

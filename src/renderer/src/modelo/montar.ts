@@ -1,0 +1,54 @@
+import { explodir } from './explodir';
+import type { Triangulos } from './ler';
+import type { Peca, Vetor } from './tipos';
+
+/** Pontos mais próximos que o lado maior dividido por isto viram um só. */
+const DIVISOES = 65535;
+/** Suaviza a luz entre faces com menos de uns 35 graus e mantém as quinas. */
+const COSSENO_DA_QUINA = 0.82;
+
+export function montar(v: Triangulos): Peca {
+  if (!v.length) throw new Error('O arquivo não tem nenhuma peça.');
+  const min: Vetor = [Infinity, Infinity, Infinity], max: Vetor = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < v.length; i++) { const e = i % 3; if (v[i] < min[e]) min[e] = v[i]; if (v[i] > max[e]) max[e] = v[i]; }
+  const medidas = max.map((x, e) => x - min[e]) as Vetor, passo = Math.max(...medidas, 1e-6) / DIVISOES;
+
+  // Junta os cantos iguais e descarta os triângulos que somem.
+  const ids = new Map<number, number>(), f: number[] = [], posicoes = new Float32Array(v.length);
+  let n = 0;
+  for (let t = 0; t + 8 < v.length; t += 9) {
+    const c: number[] = [];
+    for (let i = t; i < t + 9; i += 3) {
+      const chave = (Math.round((v[i] - min[0]) / passo) * 65536 + Math.round((v[i + 1] - min[1]) / passo)) * 65536 + Math.round((v[i + 2] - min[2]) / passo);
+      let id = ids.get(chave);
+      if (id === undefined) ids.set(chave, (id = ids.size));
+      c.push(id);
+    }
+    if (c[0] === c[1] || c[1] === c[2] || c[0] === c[2]) continue;
+    for (let i = 0; i < 9; i++) posicoes[3 * n + i] = v[t + i] - min[i % 3] - medidas[i % 3] / 2;
+    f.push(...c);
+    n += 3;
+  }
+  const pos = posicoes.slice(0, 3 * n), nt = n / 3, normais = new Float32Array(3 * n), fn = new Float32Array(n), ar = new Float32Array(nt);
+  for (let t = 0; t < nt; t++) {
+    const o = 9 * t, ax = pos[o + 3] - pos[o], ay = pos[o + 4] - pos[o + 1], az = pos[o + 5] - pos[o + 2], bx = pos[o + 6] - pos[o], by = pos[o + 7] - pos[o + 1], bz = pos[o + 8] - pos[o + 2];
+    const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.hypot(x, y, z) || 1;
+    fn[3 * t] = x / l; fn[3 * t + 1] = y / l; fn[3 * t + 2] = z / l; ar[t] = l;
+  }
+  const ini = new Uint32Array(ids.size + 1);
+  for (let i = 0; i < n; i++) ini[f[i] + 1]++;
+  for (let i = 1; i < ini.length; i++) ini[i] += ini[i - 1];
+  const cheio = ini.slice(), viz = new Uint32Array(n);
+  for (let i = 0; i < n; i++) viz[cheio[f[i]]++] = Math.floor(i / 3);
+  for (let i = 0; i < n; i++) {
+    const t = 3 * Math.floor(i / 3), a = fn[t], b = fn[t + 1], c = fn[t + 2];
+    let x = 0, y = 0, z = 0;
+    for (let j = ini[f[i]]; j < ini[f[i] + 1]; j++) {
+      const u = viz[j], p = fn[3 * u], q = fn[3 * u + 1], r = fn[3 * u + 2];
+      if (a * p + b * q + c * r > COSSENO_DA_QUINA) { x += p * ar[u]; y += q * ar[u]; z += r * ar[u]; }
+    }
+    const l = Math.hypot(x, y, z) || 1;
+    normais[3 * i] = x / l; normais[3 * i + 1] = y / l; normais[3 * i + 2] = z / l;
+  }
+  return { medidas, vertices: n, posicoes: pos, normais, ...explodir(pos, fn, ar, f, ids.size, medidas) };
+}

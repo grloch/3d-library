@@ -1,0 +1,144 @@
+# 3D Library
+
+A desktop app to browse your 3D printing files. Pick one or more folders and it finds the STL and 3MF files, groups them into projects, recognizes versions and shows everything in 3D.
+
+It only reads your folders. It never moves, renames or deletes anything in them.
+
+## Install
+
+Download the latest file from [Releases](https://github.com/grloch/3d-library/releases):
+
+- **Windows:** `3D-Library-Setup-x.y.z.exe`. It installs and opens, without asking for an administrator.
+- **Linux:** `3D-Library-x.y.z.AppImage`. Make it executable and run it.
+
+The installer is not code signed, so Windows SmartScreen may warn about an unknown publisher the first time.
+
+### Updates
+
+The app looks for a new version when it opens and every 4 hours, and downloads it in the background. When it is ready, click **Restart and update**: the app closes, updates and opens again. If you don't click, the update is installed when you close the app.
+
+## Using it
+
+### Choose folders
+
+Click **Add folders** and select one or more (use Ctrl or Shift to select several). They are remembered for next time. The × next to a name removes the folder from the list and leaves its files alone.
+
+While the app is open, anything you create, replace, rename or delete in those folders shows up by itself.
+
+### How folders are understood
+
+| What is in the folder | What you see |
+|---|---|
+| Loose STL or 3MF files | One project named after the folder |
+| Only version folders: `v1`, `v02-new`, `rev 3` | One project with those versions |
+| Models inside `files`, `stl`, `models` or similar | One project, as in downloaded packages |
+| Other folders with models | Other projects |
+
+The menu on the left lists groups, which are the first folders inside the one you chose. Hidden folders and folders named `temp`, `tmp` or `node_modules` are skipped.
+
+### View in 3D
+
+Click a project's picture.
+
+- **Rotate:** drag.
+- **Zoom:** mouse wheel.
+- **Move:** Shift and drag.
+- **Reset:** double-click.
+- **Separate parts:** the slider appears when the file has more than one part to separate.
+
+Click another STL or 3MF in the list to switch models. PDF, HTML, text and image files open in their default app. **Open folder** opens the file manager.
+
+### Tags
+
+With a model open, type in **New tag** and press Enter. Separate several tags with commas.
+
+A tag belongs to the file and stays with it if you rename or move it. Identical copies of a file share the same tags.
+
+### Search
+
+Search covers names, files, descriptions and tags, and ignores accents and case.
+
+- `vinyl led`: must have both words.
+- `#gift`: looks only at tags.
+- Click a tag to filter by it. With several selected, a file must have all of them.
+
+### Language
+
+The app follows your computer's language: English, Portuguese or Spanish. Any other language falls back to English. You can change it in the menu on the left.
+
+### Descriptions and status (optional)
+
+A `projeto.json` file in the project folder adds a name, a description and a summary for each version:
+
+```json
+{
+  "nome": "Headphone stand",
+  "descricao": "Clips to the side of the desk.",
+  "nota": "PLA, 4 walls.",
+  "versoes": {
+    "v01": { "estado": "Antiga", "resumo": "First try." },
+    "v02": { "estado": "Atual", "resumo": "Wider hook." }
+  }
+}
+```
+
+The statuses `Original`, `Atual` (current), `Antiga` (old) and `Impressa` (printed) are translated. Any other text is shown as written.
+
+### Where your data is
+
+Chosen folders, language, tags and cover pictures are stored in `%APPDATA%\3D Library` on Windows and `~/.config/3D Library` on Linux. Back up `tags.json` to keep your tags.
+
+## Development
+
+Electron, React and TypeScript, built with electron-vite. You need [Node.js](https://nodejs.org) 22.12 or newer. Yarn is included in the project.
+
+On Windows, double-click `dev.bat`. It installs the dependencies the first time and starts development mode. From a terminal:
+
+```powershell
+corepack enable
+yarn install
+yarn dev
+```
+
+While `yarn dev` is running, just save the file:
+
+| You edit | What happens |
+|---|---|
+| `src/renderer` (screen) | Updates in place |
+| `src/preload` | The screen reloads |
+| `src/main` (Electron) | The app closes and opens again |
+| `src/shared` | Any of the above, depending on who uses it |
+
+| Command | What it does |
+|---|---|
+| `yarn dev` | Development mode |
+| `yarn start` | Builds and opens the app (same as `start.bat`) |
+| `yarn test` | Runs the tests |
+| `yarn tipos` | Checks types |
+| `yarn installer` | Creates the installer for your system in `dist/` |
+
+```
+src/main/       window, folder scan, tags, settings and updates
+src/preload/    safe bridge between the screen and the system
+src/renderer/   React screen and 3D viewer
+src/shared/     types, tags and the texts in three languages
+testes/         tests
+build/          app icon
+```
+
+To add a language, copy `src/shared/idiomas/en.ts`, translate it and register it in `src/shared/idiomas/index.ts`.
+
+### Publish a new version
+
+1. Change `version` in `package.json`, for example to `1.0.1`.
+2. Commit, then create and push the tag:
+
+```powershell
+git commit -am "Version 1.0.1"
+git tag v1.0.1
+git push origin main v1.0.1
+```
+
+GitHub Actions builds the installers and publishes the release. Installed copies pick it up by themselves.
+
+The update address is in `electron-builder.yml`. That repository must be public, because installed copies download from it without signing in.

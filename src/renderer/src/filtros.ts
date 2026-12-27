@@ -1,0 +1,40 @@
+import { chaveDeTexto } from '../../shared/tags';
+import type { Projeto, Versao } from '../../shared/tipos';
+
+export interface Filtros { busca: string; grupo: string | null; tags: string[] }
+export interface Contagem { nome: string; quantos: number }
+
+const ATUAL = 'atual';
+const comparar = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true });
+
+export const tagsDaVersao = (v: Versao): string[] => [...new Map(v.arquivos.flatMap((a) => a.tags).map((x) => [chaveDeTexto(x), x])).values()].sort(comparar);
+export const ehAtual = (v: Versao): boolean => v.estado.toLowerCase() === ATUAL;
+/** Original primeiro, depois na ordem do nome da pasta. */
+export const emOrdem = (v: Versao[]): Versao[] => v.toSorted((a, b) => Number(b.estado.toLowerCase() === 'original') - Number(a.estado.toLowerCase() === 'original') || comparar(a.pasta, b.pasta));
+
+/** Cada palavra precisa aparecer em algum lugar do projeto. Com # na frente, só nas tags. */
+export function buscar(projetos: Projeto[], busca: string): Projeto[] {
+  const termos = chaveDeTexto(busca).split(/\s+/).filter((x) => x && x !== '#');
+  if (!termos.length) return projetos;
+  return projetos.filter((p) => {
+    const tags = chaveDeTexto(p.versoes.flatMap(tagsDaVersao).join('\n'));
+    const texto = chaveDeTexto([p.grupo, p.nome, p.caminho.split(/[\\/]/).at(-1), p.descricao, p.nota, ...p.versoes.flatMap((v) => [v.pasta, v.estado, v.resumo, ...v.arquivos.map((a) => a.nome)])].join('\n'));
+    return termos.every((x) => (x.startsWith('#') ? tags.includes(x.slice(1)) : texto.includes(x) || tags.includes(x)));
+  });
+}
+
+/** Com tags marcadas, sobram só as versões que têm um arquivo com todas elas. */
+export function filtrar(projetos: Projeto[], { busca, grupo, tags }: Filtros): Projeto[] {
+  const chaves = tags.map(chaveDeTexto);
+  const comTags = !chaves.length ? projetos : projetos.map((p) => ({ ...p, versoes: p.versoes.filter((v) => v.arquivos.some((a) => { const s = new Set(a.tags.map(chaveDeTexto)); return chaves.every((c) => s.has(c)); })) })).filter((p) => p.versoes.length);
+  return buscar(comTags, busca).filter((p) => grupo === null || p.grupo === grupo);
+}
+
+function contar(nomes: string[]): Contagem[] {
+  const c = new Map<string, Contagem>();
+  for (const nome of nomes) { const k = chaveDeTexto(nome), x = c.get(k); if (x) x.quantos++; else c.set(k, { nome, quantos: 1 }); }
+  return [...c.values()].sort((a, b) => comparar(a.nome, b.nome));
+}
+export const contarTags = (projetos: Projeto[]): Contagem[] => contar(projetos.flatMap((p) => [...new Map(p.versoes.flatMap(tagsDaVersao).map((x) => [chaveDeTexto(x), x])).values()]));
+export const gruposDe = (projetos: Projeto[]): string[] => [...new Set(projetos.map((p) => p.grupo))].sort(comparar);
+export const nomeDoGrupo = (g: string): string => (g && g[0].toUpperCase() + g.slice(1)).replace(/[-_]/g, ' ');
