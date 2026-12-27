@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { buscar, contarTags, emOrdem, filtrar } from '../src/renderer/src/filtros';
+import { buscar, contarTags, emOrdem, filtrar, ordenar } from '../src/renderer/src/filtros';
 import type { Projeto, Versao } from '../src/shared/tipos';
 
 const versao = (pasta: string, estado: string, ...arquivos: [string, string[]][]): Versao => ({
@@ -31,4 +31,16 @@ test('com tags marcadas, sobram as versões com um arquivo que tem todas', () =>
 test('conta projetos por tag e ordena as versões', () => {
   expect(contarTags(todos).map((x) => x.quantos)).toEqual([1, 1]);
   expect(emOrdem(estante.versoes).map((v) => v.pasta)).toEqual(['v1', 'v2', 'v10']);
+});
+
+test('ordena por nome, data e tamanho', () => {
+  const com = (nome: string, ...medidas: [number, number][]): Projeto => {
+    const v = versao('', '', ...medidas.map((_, i): [string, string[]] => [`${i}.stl`, []]));
+    v.arquivos.forEach((a, i) => { [a.bytes, a.modificado] = medidas[i]; });
+    return projeto(nome, 'g', v);
+  };
+  const lista = [com('peça 10', [5, 1]), com('peça 2', [1, 9]), com('Aro', [3, 2], [3, 3])];
+  expect(nomes(ordenar(lista, 'nome'))).toEqual(['Aro', 'peça 2', 'peça 10']);
+  expect(nomes(ordenar(lista, 'data'))).toEqual(['peça 2', 'Aro', 'peça 10']);
+  expect(nomes(ordenar(lista, 'tamanho'))).toEqual(['Aro', 'peça 10', 'peça 2']);
 });

@@ -5,7 +5,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, net, protocol, shell } from 'electron';
 import { ehIdioma } from '../shared/idiomas';
-import type { Biblioteca, MudancaDeTags, Preferencias } from '../shared/tipos';
+import { type Biblioteca, ehOrdem, type Importacao, type MudancaDeTags, type Preferencias } from '../shared/tipos';
 import { cuidarDasAtualizacoes } from './atualizacao';
 import { Dados } from './dados';
 import { contem, juntarPastas } from './pastas';
@@ -16,6 +16,7 @@ const INICIO = `${ESQUEMA}://library/index.html`;
 /** Mudar este número faz todas as capas serem desenhadas de novo. */
 const EDICAO_DAS_CAPAS = 1;
 const ESPERA_DA_ATUALIZACAO_MS = 700;
+const FILTRO_DE_TAGS = [{ name: 'JSON', extensions: ['json'] }];
 
 const tela = join(import.meta.dirname, '../renderer');
 const enderecoDev = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL;
@@ -88,8 +89,9 @@ async function mudarPastas(pastas: string[]): Promise<void> {
 }
 
 function registrarPedidos(): void {
-  ipcMain.handle('preferencias', (): Preferencias => ({ idioma: dados.idioma, idiomasDoSistema: app.getPreferredSystemLanguages(), versao: app.getVersion() }));
+  ipcMain.handle('preferencias', (): Preferencias => ({ idioma: dados.idioma, ordem: dados.ordem, idiomasDoSistema: app.getPreferredSystemLanguages(), versao: app.getVersion() }));
   ipcMain.handle('mudarIdioma', (_e, idioma) => dados.mudar({ idioma: ehIdioma(idioma) ? idioma : 'auto' }));
+  ipcMain.handle('mudarOrdem', (_e, ordem) => dados.mudar({ ordem: ehOrdem(ordem) ? ordem : 'nome' }));
   ipcMain.handle('listar', listar);
   ipcMain.handle('escolherPastas', async (_e, titulo) => {
     if (!janela) return;
@@ -100,6 +102,20 @@ function registrarPedidos(): void {
   ipcMain.handle('mudarTags', async (_e, caminho, mudanca: MudancaDeTags) => {
     const inteiro = permitidoDoTipo(caminho, 'modelo');
     await dados.mudarTags({ caminho: inteiro, ...(await medir(inteiro)) }, mudanca);
+  });
+  ipcMain.handle('exportarTags', async (_e, titulo): Promise<boolean> => {
+    if (!janela) return false;
+    const { canceled, filePath } = await dialog.showSaveDialog(janela, { title: String(titulo), defaultPath: join(app.getPath('documents'), '3d-library-tags.json'), filters: FILTRO_DE_TAGS });
+    if (canceled || !filePath) return false;
+    await writeFile(filePath, dados.exportar());
+    return true;
+  });
+  ipcMain.handle('importarTags', async (_e, titulo): Promise<Importacao> => {
+    if (!janela) return { estado: 'cancelada' };
+    const { canceled, filePaths } = await dialog.showOpenDialog(janela, { title: String(titulo), properties: ['openFile'], filters: FILTRO_DE_TAGS });
+    if (canceled || !filePaths.length) return { estado: 'cancelada' };
+    const arquivos = await dados.importar(await readFile(filePaths[0], 'utf8'));
+    return arquivos === null ? { estado: 'invalida' } : { estado: 'pronta', arquivos };
   });
   ipcMain.handle('lerModelo', (_e, caminho) => readFile(permitidoDoTipo(caminho, 'modelo')));
   ipcMain.handle('lerCapa', async (_e, caminho) => readFile(await arquivoDaCapa(caminho)).catch(() => null));
@@ -113,6 +129,7 @@ function registrarPedidos(): void {
     if (!(await stat(inteiro)).isDirectory()) throw new Error('Não é uma pasta.');
     await abrir(inteiro);
   });
+  ipcMain.handle('abrirModelo', (_e, caminho) => abrir(permitidoDoTipo(caminho, 'modelo')));
   ipcMain.handle('abrirDocumento', (_e, caminho) => abrir(permitidoDoTipo(caminho, 'documento')));
   ipcMain.handle('copiarCaminho', (_e, caminho) => clipboard.writeText(permitido(caminho)));
 }

@@ -4,13 +4,13 @@ import { mkdir, open, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { ehIdioma } from '../shared/idiomas';
 import { chaveDeTexto, limparTags } from '../shared/tags';
-import type { Arquivo, EscolhaDeIdioma, MudancaDeTags } from '../shared/tipos';
+import { type Arquivo, ehOrdem, type EscolhaDeIdioma, type MudancaDeTags, type Ordem } from '../shared/tipos';
 import { emLotes } from './varredura';
 
 /** Trecho do começo e do fim do arquivo que entra na impressão rápida. */
 const TRECHO = 64 * 1024;
 
-interface Configuracao { pastas: string[]; idioma: EscolhaDeIdioma }
+interface Configuracao { pastas: string[]; idioma: EscolhaDeIdioma; ordem: Ordem }
 type Lugar = Pick<Arquivo, 'caminho' | 'bytes' | 'modificado' | 'id'>;
 
 /** Tags de um conteúdo e os lugares onde ele foi visto. Cópias idênticas dividem a mesma etiqueta. */
@@ -60,7 +60,7 @@ const porLugar = (e: Etiqueta, a: Lugar): void => { tirarLugar(e, a.caminho); e.
 
 /** Configuração e tags do usuário, guardadas na pasta de dados do programa e nunca nas pastas dele. */
 export class Dados {
-  private config: Configuracao = { pastas: [], idioma: 'auto' };
+  private config: Configuracao = { pastas: [], idioma: 'auto', ordem: 'nome' };
   private etiquetas: Etiqueta[] = [];
   private readonly impressoes = new Map<string, string>();
   private fila: Promise<void> = Promise.resolve();
@@ -73,12 +73,14 @@ export class Dados {
     const c = (await lerJson(join(onde, 'config.json'))) as Partial<Configuracao> | null;
     if (Array.isArray(c?.pastas)) d.config.pastas = c.pastas.filter((p) => typeof p === 'string');
     if (ehIdioma(c?.idioma)) d.config.idioma = c.idioma;
+    if (ehOrdem(c?.ordem)) d.config.ordem = c.ordem;
     d.etiquetas = lerEtiquetas(await lerJson(join(onde, 'tags.json')));
     return d;
   }
 
   get pastas(): readonly string[] { return this.config.pastas; }
   get idioma(): EscolhaDeIdioma { return this.config.idioma; }
+  get ordem(): Ordem { return this.config.ordem; }
 
   mudar(parte: Partial<Configuracao>): Promise<void> {
     this.config = { ...this.config, ...parte };
@@ -108,6 +110,30 @@ export class Dados {
       e.tags = limparTags([...e.tags.filter((x) => !fora.has(chaveDeTexto(x))), ...por]);
       if (!e.tags.length) this.etiquetas = this.etiquetas.filter((x) => x !== e);
       await this.gravarEtiquetas();
+    });
+  }
+
+  /** Texto para guardar ou levar a outro computador. Vai sem os caminhos: lá, o conteúdo basta para achar os arquivos. */
+  exportar(): string {
+    return `${JSON.stringify({ formato: 2, etiquetas: this.etiquetas.map((e) => ({ ...e, lugares: [] })) }, null, 2)}\n`;
+  }
+
+  /** Junta as tags às que já existem. Devolve de quantos arquivos eram, ou nulo se o texto não for de tags. */
+  importar(texto: string): Promise<number | null> {
+    return this.umPorVez(async () => {
+      let lido: unknown;
+      try { lido = JSON.parse(texto.replace(/^\uFEFF/, '')); } catch { return null; }
+      const novas = lerEtiquetas(lido).map((e) => ({ ...e, tags: limparTags(e.tags), lugares: [] })).filter((e) => e.tags.length);
+      if (!novas.length && !(ehObjeto(lido) && Array.isArray(lido.etiquetas))) return null;
+      for (const n of novas) {
+        const e = this.etiquetas.find((x) => x.rapida === n.rapida && (x.completa === n.completa || x.completa === null || n.completa === null));
+        if (!e) { this.etiquetas.push(n); continue; }
+        e.tags = limparTags([...e.tags, ...n.tags]);
+        e.completa ??= n.completa;
+        e.bytes ??= n.bytes;
+      }
+      await this.gravarEtiquetas();
+      return novas.length;
     });
   }
 

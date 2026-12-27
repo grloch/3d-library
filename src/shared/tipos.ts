@@ -42,6 +42,12 @@ export interface PastaEscolhida { caminho: string; nome: string; disponivel: boo
 
 export type EscolhaDeIdioma = Idioma | 'auto';
 
+export const ORDENS = ['nome', 'data', 'tamanho'] as const;
+export type Ordem = (typeof ORDENS)[number];
+export const ehOrdem = (x: unknown): x is Ordem => ORDENS.includes(x as Ordem);
+
+export type Importacao = { estado: 'cancelada' } | { estado: 'invalida' } | { estado: 'pronta'; arquivos: number };
+
 export interface Biblioteca {
   pastas: PastaEscolhida[];
   projetos: Projeto[];
@@ -49,6 +55,7 @@ export interface Biblioteca {
 
 export interface Preferencias {
   idioma: EscolhaDeIdioma;
+  ordem: Ordem;
   /** Idiomas do computador, em ordem de preferência. */
   idiomasDoSistema: string[];
   versao: string;
@@ -60,16 +67,23 @@ export type Atualizacao = { estado: 'nenhuma' } | { estado: 'baixando'; porcento
 export interface Api {
   preferencias(): Promise<Preferencias>;
   mudarIdioma(idioma: EscolhaDeIdioma): Promise<void>;
+  mudarOrdem(ordem: Ordem): Promise<void>;
   listar(): Promise<Biblioteca>;
   /** Abre a janela do sistema para escolher uma ou várias pastas. */
   escolherPastas(titulo: string): Promise<void>;
   /** Tira a pasta da lista. Não mexe nos arquivos dela. */
   removerPasta(caminho: string): Promise<void>;
   mudarTags(caminho: string, mudanca: MudancaDeTags): Promise<void>;
+  /** Pergunta onde salvar. Devolve falso se o usuário desistir. */
+  exportarTags(titulo: string): Promise<boolean>;
+  /** Junta as tags de um arquivo exportado às que já existem. */
+  importarTags(titulo: string): Promise<Importacao>;
   lerModelo(caminho: string): Promise<Uint8Array<ArrayBuffer>>;
   lerCapa(caminho: string): Promise<Uint8Array<ArrayBuffer> | null>;
   gravarCapa(caminho: string, png: Uint8Array): Promise<void>;
   abrirPasta(caminho: string): Promise<void>;
+  /** Abre o modelo no programa padrão do computador, que costuma ser o fatiador. Nunca imprime. */
+  abrirModelo(caminho: string): Promise<void>;
   abrirDocumento(caminho: string): Promise<void>;
   copiarCaminho(caminho: string): Promise<void>;
   atualizacao(): Promise<Atualizacao>;

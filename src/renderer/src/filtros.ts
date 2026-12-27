@@ -1,5 +1,5 @@
 import { chaveDeTexto } from '../../shared/tags';
-import type { Projeto, Versao } from '../../shared/tipos';
+import type { Ordem, Projeto, Versao } from '../../shared/tipos';
 
 export interface Filtros { busca: string; grupo: string | null; tags: string[] }
 export interface Contagem { nome: string; quantos: number }
@@ -28,6 +28,13 @@ export function filtrar(projetos: Projeto[], { busca, grupo, tags }: Filtros): P
   const chaves = tags.map(chaveDeTexto);
   const comTags = !chaves.length ? projetos : projetos.map((p) => ({ ...p, versoes: p.versoes.filter((v) => v.arquivos.some((a) => { const s = new Set(a.tags.map(chaveDeTexto)); return chaves.every((c) => s.has(c)); })) })).filter((p) => p.versoes.length);
   return buscar(comTags, busca).filter((p) => grupo === null || p.grupo === grupo);
+}
+
+/** Por nome, do mais novo para o mais antigo, ou do maior para o menor. Empates ficam por nome. */
+export function ordenar(projetos: Projeto[], ordem: Ordem): Projeto[] {
+  const modelos = (p: Projeto) => p.versoes.flatMap((v) => v.arquivos.filter((a) => a.tipo === 'modelo'));
+  const valor = (p: Projeto): number => (ordem === 'nome' ? 0 : modelos(p).reduce((x, a) => (ordem === 'data' ? Math.max(x, a.modificado) : x + a.bytes), 0));
+  return projetos.map((p) => ({ p, v: valor(p) })).sort((a, b) => b.v - a.v || comparar(a.p.nome, b.p.nome)).map(({ p }) => p);
 }
 
 function contar(nomes: string[]): Contagem[] {

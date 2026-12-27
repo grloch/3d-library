@@ -73,6 +73,7 @@ li span:last-child{color:var(--suave);white-space:nowrap;font-variant-numeric:ta
 button,.botao{font:inherit;font-size:14px;font-weight:600;border-radius:8px;border:1px solid var(--linha);background:transparent;color:var(--tinta);padding:7px 12px;cursor:pointer;text-decoration:none}
 button.forte{background:var(--marca);border-color:var(--marca);color:var(--painel)}
 button:hover,.botao:hover{border-color:var(--marca)}
+button:disabled{opacity:.5;cursor:default;border-color:var(--linha)}
 :focus-visible{outline:2px solid var(--marca);outline-offset:2px}
 .nota{margin:14px 0 0;font-size:14px;color:var(--suave);max-width:80ch}
 .aviso{color:#b3401c;font-weight:600}
@@ -90,7 +91,7 @@ section{content-visibility:auto;contain-intrinsic-size:auto 420px}
 .bloco li+li{border:0}
 .bloco small{display:block}
 .bloco ul+button{margin-top:8px}
-.idioma{display:block;color:var(--suave);font-weight:600}
+.escolha{display:block;color:var(--suave);font-weight:600}
 select{font:inherit;font-weight:400;color:var(--tinta);background:var(--painel);border:1px solid var(--linha);border-radius:8px;padding:8px 10px;width:100%;margin-top:6px}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tag{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;line-height:1.3;padding:4px 10px;border-radius:99px;border:1px solid transparent;background:var(--marca-fundo);color:var(--marca);overflow-wrap:anywhere}

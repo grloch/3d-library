@@ -5,7 +5,7 @@ import { Atualizador } from './componentes/Atualizador';
 import { CartaoProjeto } from './componentes/CartaoProjeto';
 import { Janela3d } from './componentes/Janela3d';
 import { BotaoPastas, Lateral } from './componentes/Lateral';
-import { contarTags, filtrar, type Filtros, gruposDe, nomeDoGrupo } from './filtros';
+import { contarTags, filtrar, type Filtros, gruposDe, nomeDoGrupo, ordenar } from './filtros';
 import { ContextoDaLingua, criarLingua } from './idioma';
 import { Recado } from './recado';
 
@@ -14,6 +14,7 @@ const SEM_FILTROS: Filtros = { busca: '', grupo: null, tags: [] };
 
 export function App({ inicio }: { inicio: Preferencias }) {
   const [escolha, setEscolha] = useState(inicio.idioma), lingua = useMemo(() => criarLingua(escolha, inicio.idiomasDoSistema), [escolha, inicio]), { t } = lingua;
+  const [ordem, setOrdem] = useState(inicio.ordem);
   const [biblioteca, setBiblioteca] = useState<Biblioteca | null>(null), [filtros, setFiltros] = useState(SEM_FILTROS);
   const [aberto, setAberto] = useState<{ projeto: string; versao: string } | null>(null), [recado, setRecado] = useState({ texto: '', ver: false });
   const espera = useRef(0), leitura = useRef(0);
@@ -45,7 +46,7 @@ export function App({ inicio }: { inicio: Preferencias }) {
     grupo: filtros.grupo !== null && grupos.includes(filtros.grupo) ? filtros.grupo : null,
     tags: filtros.tags.filter((x) => tags.some((y) => chaveDeTexto(y.nome) === chaveDeTexto(x))),
   }), [filtros, grupos, tags]);
-  const achados = useMemo(() => filtrar(projetos, { ...valendo, grupo: null }), [projetos, valendo]);
+  const achados = useMemo(() => ordenar(filtrar(projetos, { ...valendo, grupo: null }), ordem), [projetos, valendo, ordem]);
   const visiveis = grupos.filter((g) => valendo.grupo === null || g === valendo.grupo).map((g) => ({ grupo: g, lista: achados.filter((p) => p.grupo === g) })).filter((g) => g.lista.length);
   const projetoAberto = aberto && projetos.find((p) => p.caminho === aberto.projeto);
 
@@ -56,6 +57,7 @@ export function App({ inicio }: { inicio: Preferencias }) {
           <Lateral
             filtros={valendo} aoFiltrar={mudarFiltros} total={achados.length} tags={tags} pastas={pastas} aoMudarPastas={listar}
             grupos={grupos.map((g) => ({ nome: g, quantos: achados.filter((p) => p.grupo === g).length }))}
+            ordem={ordem} aoMudarOrdem={(o) => { setOrdem(o); void window.api.mudarOrdem(o); }}
             versao={inicio.versao} escolha={escolha} aoMudarIdioma={(i) => { setEscolha(i); void window.api.mudarIdioma(i); }}
           />
           <main>

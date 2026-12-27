@@ -9,6 +9,9 @@ What works today, what comes next and what to know before changing the code. The
 - [x] 3D viewer for STL and 3MF, with separate parts (exploded view)
 - [x] Tags per file, kept when the file is renamed or moved
 - [x] Search by name, file, description and tag, with tag filters
+- [x] Sort by name, date or size (1.0.3)
+- [x] Open a file in the slicer (1.0.3)
+- [x] Export and import tags, for backup or a second computer (1.0.3)
 - [x] English, Portuguese and Spanish, following the computer's language
 - [x] Installers for Windows and Linux, built by CI
 - [x] Automatic updates: close, update and open again (written, not yet tried with a published version)
@@ -25,11 +28,6 @@ What works today, what comes next and what to know before changing the code. The
 - [ ] `start.bat` and `dev.bat`
 
 ## Next
-
-### First
-- [ ] Sort by name, date or size
-- [ ] Open a file in the slicer
-- [ ] Export and import tags, for backup or a second computer
 
 ### Tags
 - [ ] Tag several files at once

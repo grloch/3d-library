@@ -48,11 +48,15 @@ Click a project's picture.
 
 Click another STL or 3MF in the list to switch models. PDF, HTML, text and image files open in their default app. **Open folder** opens the file manager.
 
+**Open in slicer** opens the model in your computer's default app for that type of file. If another app opens, set your slicer as the default for STL and 3MF. Nothing is printed.
+
 ### Tags
 
 With a model open, type in **New tag** and press Enter. Separate several tags with commas.
 
 A tag belongs to the file and stays with it if you rename, move or edit it. Identical copies of a file share the same tags until one of them is edited.
+
+To back up your tags or take them to another computer, use **Export** and **Import** under **Tag backup**. Importing adds to the tags you already have. The files are found by their content, so names and folders may differ.
 
 ### Search
 
@@ -61,6 +65,10 @@ Search covers names, files, descriptions and tags, and ignores accents and case.
 - `vinyl led`: must have both words.
 - `#gift`: looks only at tags.
 - Click a tag to filter by it. With several selected, a file must have all of them.
+
+### Sort
+
+Sort by name, newest or largest in the menu on the left. The choice is remembered.
 
 ### Language
 
@@ -86,7 +94,7 @@ The statuses `Original`, `Atual` (current), `Antiga` (old) and `Impressa` (print
 
 ### Where your data is
 
-Chosen folders, language, tags and cover pictures are stored in `%APPDATA%\3D Library` on Windows and `~/.config/3D Library` on Linux. Back up `tags.json` to keep your tags.
+Chosen folders, language, tags and cover pictures are stored in `%APPDATA%\3D Library` on Windows and `~/.config/3D Library` on Linux.
 
 ## Development
 
@@ -132,13 +140,13 @@ To add a language, copy `src/shared/idiomas/en.ts`, translate it and register it
 
 ### Publish a new version
 
-1. Change `version` in `package.json`, for example to `1.0.3`.
+1. Change `version` in `package.json`, for example to `1.0.4`.
 2. Commit, then create and push the tag:
 
 ```powershell
-git commit -am "Version 1.0.3"
-git tag v1.0.3
-git push origin main v1.0.3
+git commit -am "Version 1.0.4"
+git tag v1.0.4
+git push origin main v1.0.4
 ```
 
 GitHub Actions builds the installers and publishes the release. Installed copies pick it up by themselves.

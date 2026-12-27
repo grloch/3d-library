@@ -13,6 +13,8 @@ async function preparar(arquivos: Record<string, string | Uint8Array>, tagsGrava
   return {
     em: (nome: string) => join(raiz, nome),
     gravado: () => readFile(join(onde, 'tags.json'), 'utf8'),
+    exportar: () => dados.exportar(),
+    importar: (texto: string) => dados.importar(texto),
     reabrir: async () => { dados = await Dados.abrir(onde); },
     mudar: async (nome: string, por: string[], tirar: string[] = []) => dados.mudarTags((await modelos()).find((a) => a.nome === nome)!, { por, tirar }),
     /** O mesmo que a tela recebe: as tags de cada arquivo. */
@@ -106,4 +108,24 @@ test('lê o formato antigo e não grava de novo sem mudança', async () => {
   expect(JSON.parse(gravado).formato).toBe(2);
   await b.listar();
   expect(await b.gravado()).toBe(gravado);
+});
+
+test('leva as tags para outro computador e junta com as que já existem', async () => {
+  const um = await preparar({ 'a.stl': 'a', 'b.stl': 'b' });
+  await um.mudar('a.stl', ['x', 'y']);
+  await um.mudar('b.stl', ['z']);
+  const copia = um.exportar(), outro = await preparar({ 'pasta/novo nome.stl': 'a', 'pasta/c.stl': 'c' });
+  expect(copia).not.toContain('a.stl');
+  await outro.mudar('novo nome.stl', ['X', 'w']);
+  expect(await outro.importar(copia)).toBe(2);
+  expect(await outro.importar(`\uFEFF${copia}`)).toBe(2);
+  await outro.reabrir();
+  expect(await outro.listar()).toEqual({ 'novo nome.stl': ['X', 'w', 'y'], 'c.stl': [] });
+});
+
+test('importa uma cópia do formato antigo e recusa o que não é de tags', async () => {
+  const b = await preparar({ 'a.stl': 'a' }), antiga = createHash('sha1').update('1').update('a').digest('hex');
+  for (const ruim of ['', '{', '[]', '{}', '{"name":"x","scripts":{}}']) expect(await b.importar(ruim)).toBeNull();
+  expect(await b.importar(JSON.stringify({ [antiga]: { tags: ['x'], caminho: '/outro/a.stl' } }))).toBe(1);
+  expect(await b.listar()).toEqual({ 'a.stl': ['x'] });
 });

@@ -60,6 +60,7 @@ export function Janela3d({ projeto, versao, tags, aoTrocar, aoFechar, aoMudar }:
           <div className="arquivos3d">
             <ListaArquivos arquivos={v.arquivos} atual={caminho} aoAbrir={setEscolhido} />
             <div className="acoes">
+              {arquivo && <button type="button" title={t.abrirNoFatiadorDica} onClick={() => pedir(() => window.api.abrirModelo(arquivo.caminho))}>{t.abrirNoFatiador}</button>}
               <button type="button" className="forte" onClick={() => pedir(() => window.api.abrirPasta(v.caminho))}>{t.abrirPasta}</button>
               <button type="button" onClick={() => pedir(async () => { await window.api.copiarCaminho(v.caminho); return t.copiado(v.caminho); })}>{t.copiarCaminho}</button>
             </div>
