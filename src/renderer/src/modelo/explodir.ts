@@ -10,7 +10,7 @@ const ENCOSTADAS = -0.02;
 const DESLOCAMENTO_MINIMO = 0.01;
 const VOLTAS = 300;
 
-type Explosao = Pick<Peca, 'deslocamentos' | 'raio' | 'raioAberto' | 'meioAberto' | 'pecas'>;
+type Explosao = Pick<Peca, 'deslocamentos' | 'raio' | 'raioAberto' | 'meioAberto' | 'pecas'> & { /** Triângulos de cada corpo solto, inclusive os finos. */ tris: number[][] };
 
 interface Corpo { tris: number[]; area: number; vol: number; min: Vetor; max: Vetor }
 interface Parte extends Corpo { finas: number[]; normal: Vetor; chapa: boolean; d: Vetor; faixas: Map<string, [number, number]> }
@@ -23,13 +23,14 @@ const escalar = (a: Vetor, b: Vetor): number => a[0] * b[0] + a[1] * b[1] + a[2]
 /** O modelo sem nada para separar. */
 export function inteira(pos: Float32Array, medidas: Vetor): Explosao {
   const raio = Math.hypot(...medidas) / 2;
-  return { deslocamentos: new Float32Array(pos.length), raio, raioAberto: raio, meioAberto: [0, 0, 0], pecas: 1 };
+  return { deslocamentos: new Float32Array(pos.length), raio, raioAberto: raio, meioAberto: [0, 0, 0], pecas: 1, tris: [] };
 }
 
 /** Acha as peças soltas do modelo e quanto cada uma anda até nenhuma encostar na outra. */
 export function explodir(pos: Float32Array, fn: Float32Array, ar: Float32Array, f: Uint32Array, nv: number, medidas: Vetor): Explosao {
   const lado = Math.max(...medidas), nada = inteira(pos, medidas), { raio, deslocamentos } = nada;
   const corpos = acharCorpos(pos, fn, ar, f);
+  nada.tris = corpos.map((c) => c.tris);
   const fino = (c: Corpo): boolean => 2 * Math.abs(c.vol) < ESPESSURA_MINIMA * c.area || Math.max(...EIXOS.map((e) => c.max[e] - c.min[e])) < TAMANHO_MINIMO * lado;
   const partes = corpos.filter((c) => !fino(c)).map((c): Parte => ({ ...c, finas: [], d: [0, 0, 0], faixas: new Map(), ...faceMaior(c, fn, ar) }));
   if (partes.length < 2) return nada;
@@ -40,7 +41,7 @@ export function explodir(pos: Float32Array, fn: Float32Array, ar: Float32Array, 
 
   const min = EIXOS.map((e) => Math.min(...partes.map((c) => c.min[e] + c.d[e]))), max = EIXOS.map((e) => Math.max(...partes.map((c) => c.max[e] + c.d[e])));
   for (const c of partes) for (const lista of [c.tris, c.finas]) for (const t of lista) for (let i = 0; i < 9; i++) deslocamentos[9 * t + i] = c.d[i % 3];
-  return { deslocamentos, raio, raioAberto: Math.hypot(...EIXOS.map((e) => max[e] - min[e])) / 2, meioAberto: EIXOS.map((e) => (min[e] + max[e]) / 2) as Vetor, pecas: partes.length };
+  return { deslocamentos, raio, raioAberto: Math.hypot(...EIXOS.map((e) => max[e] - min[e])) / 2, meioAberto: EIXOS.map((e) => (min[e] + max[e]) / 2) as Vetor, pecas: partes.length, tris: nada.tris };
 }
 
 /** Só liga triângulos por aresta de dois lados: peças encostadas dividem cantos, mas continuam separadas. */

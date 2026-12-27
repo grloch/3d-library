@@ -13,6 +13,8 @@ export interface Peca {
   meioAberto: Vetor;
   /** Peças que se separam. 1 quando não há o que separar. */
   pecas: number;
+  /** Primeiro vértice e quantidade de cada corpo solto, na ordem do arquivo. Vazio se houver corpos demais. */
+  corpos: [number, number][];
 }
 
 export interface Pedido { id: number; nome: string; bytes: Uint8Array<ArrayBuffer>; separar: boolean }

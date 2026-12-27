@@ -8,9 +8,18 @@ const ATUAL = 'atual';
 const comparar = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true });
 
 export const tagsDaVersao = (v: Versao): string[] => [...new Map(v.arquivos.flatMap((a) => a.tags).map((x) => [chaveDeTexto(x), x])).values()].sort(comparar);
+export const tagsDe = (p: Projeto): string[] => tagsDaVersao({ ...p.versoes[0], arquivos: p.versoes.flatMap((v) => v.arquivos) });
 export const ehAtual = (v: Versao): boolean => v.estado.toLowerCase() === ATUAL;
 /** Original primeiro, depois na ordem do nome da pasta. */
 export const emOrdem = (v: Versao[]): Versao[] => v.toSorted((a, b) => Number(b.estado.toLowerCase() === 'original') - Number(a.estado.toLowerCase() === 'original') || comparar(a.pasta, b.pasta));
+
+const NUMERADA = /^(?:v|ver|vers[aã]o|version|versi[oó]n|rev)[\s._-]*\d/i;
+/** A de maior número. Pastas sem número, como "extras", só contam se não houver outra. */
+export function ultimaVersao(v: Versao[]): Versao | undefined {
+  const numeradas = v.filter((x) => NUMERADA.test(x.pasta));
+  return numeradas.length ? numeradas.sort((a, b) => comparar(a.pasta, b.pasta)).at(-1) : emOrdem(v).at(-1);
+}
+export const nomeCurto = (v: Versao): string => (NUMERADA.test(v.pasta) ? v.pasta.split(/[\s-]/)[0] : v.pasta);
 
 /** Cada palavra precisa aparecer em algum lugar do projeto. Com # na frente, só nas tags. */
 export function buscar(projetos: Projeto[], busca: string): Projeto[] {

@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import { type FSWatcher, watch } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, net, protocol, shell } from 'electron';
 import { ehIdioma } from '../shared/idiomas';
-import { type Biblioteca, ehOrdem, type Importacao, type MudancaDeTags, type Preferencias } from '../shared/tipos';
+import { type Biblioteca, ehOrdem, type Importacao, type MudancaDeTags, type Preferencias, type TipoArquivo } from '../shared/tipos';
 import { cuidarDasAtualizacoes } from './atualizacao';
 import { Dados } from './dados';
 import { contem, juntarPastas } from './pastas';
@@ -16,6 +16,8 @@ const INICIO = `${ESQUEMA}://library/index.html`;
 /** Mudar este número faz todas as capas serem desenhadas de novo. */
 const EDICAO_DAS_CAPAS = 1;
 const ESPERA_DA_ATUALIZACAO_MS = 700;
+const TAMANHO_MAXIMO_DO_GUIA = 2 * 1024 * 1024;
+const IMAGENS: Readonly<Record<string, string>> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml' };
 const FILTRO_DE_TAGS = [{ name: 'JSON', extensions: ['json'] }];
 
 const tela = join(import.meta.dirname, '../renderer');
@@ -36,7 +38,7 @@ function permitido(caminho: unknown): string {
   return inteiro;
 }
 
-function permitidoDoTipo(caminho: unknown, tipo: 'modelo' | 'documento'): string {
+function permitidoDoTipo(caminho: unknown, tipo: Exclude<TipoArquivo, 'outro'>): string {
   const inteiro = permitido(caminho);
   if (tipoDe(inteiro) !== tipo) throw new Error(`Não é um ${tipo}.`);
   return inteiro;
@@ -131,6 +133,22 @@ function registrarPedidos(): void {
   });
   ipcMain.handle('abrirModelo', (_e, caminho) => abrir(permitidoDoTipo(caminho, 'modelo')));
   ipcMain.handle('abrirDocumento', (_e, caminho) => abrir(permitidoDoTipo(caminho, 'documento')));
+  ipcMain.handle('lerGuia', async (_e, caminho) => {
+    const inteiro = permitidoDoTipo(caminho, 'guia');
+    if ((await stat(inteiro)).size > TAMANHO_MAXIMO_DO_GUIA) throw new Error('Guia grande demais.');
+    return readFile(inteiro, 'utf8');
+  });
+  ipcMain.handle('lerImagemDoGuia', async (_e, guia, endereco) => {
+    // O endereço vem de dentro do guia: passa pela mesma conferência dos outros caminhos.
+    const inteiro = permitido(resolve(dirname(permitidoDoTipo(guia, 'guia')), decodeURIComponent(String(endereco)))), tipo = IMAGENS[extname(inteiro).toLowerCase()];
+    if (!tipo) throw new Error('Não é uma imagem.');
+    return { bytes: await readFile(inteiro), tipo };
+  });
+  ipcMain.handle('abrirLink', (_e, endereco) => {
+    const url = new URL(String(endereco));
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('Endereço não permitido.');
+    return shell.openExternal(url.href);
+  });
   ipcMain.handle('copiarCaminho', (_e, caminho) => clipboard.writeText(permitido(caminho)));
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Projeto, Versao } from '../../../shared/tipos';
-import { ehAtual, emOrdem, tagsDaVersao } from '../filtros';
+import { ehAtual, emOrdem, nomeCurto, tagsDe, ultimaVersao } from '../filtros';
+import { guiaDe } from '../guia/guia';
 import { useLingua } from '../idioma';
 import { obterCapa } from '../modelo/capas';
 
@@ -25,35 +26,30 @@ function Capa({ versao }: { versao: Versao }) {
   return <span ref={onde} className="imagem">{caminho && imagem ? <img src={imagem} alt="" /> : caminho && !falhou ? t.desenhando : t.semImagem}</span>;
 }
 
-interface Props { projeto: Projeto; aoAbrir: (versao: string) => void; aoEscolherTag: (tag: string) => void }
+interface Props { projeto: Projeto; aoAbrir: (versao: string, guia?: boolean) => void; aoEscolherTag: (tag: string) => void }
 
+/** Um cartão por projeto, com a última versão. As outras ficam na janela que ele abre. */
 export function CartaoProjeto({ projeto: p, aoAbrir, aoEscolherTag }: Props) {
-  const { t, estado } = useLingua();
+  const { t, estado } = useLingua(), v = ultimaVersao(p.versoes);
+  if (!v) return null;
+  const arquivo = v.arquivos.find((a) => a.caminho === v.capa)?.nome, tags = tagsDe(p);
+  // O guia pode ter ficado em uma versão anterior.
+  const comGuia = guiaDe(v.arquivos) ? v : emOrdem(p.versoes).findLast((x) => guiaDe(x.arquivos));
   return (
-    <section className={p.versoes.length > 1 ? 'varias' : ''}>
-      <div className="topo">
-        <div>
-          <h2>{p.nome}</h2>
-          {p.descricao && <p>{p.descricao}</p>}
-          {p.dadosComErro && <p className="aviso">{t.dadosComErro}</p>}
+    <section>
+      <h2>{p.nome}</h2>
+      {p.descricao && <p className="descricao">{p.descricao}</p>}
+      {p.dadosComErro && <p className="aviso">{t.dadosComErro}</p>}
+      <article className={ehAtual(v) ? 'atual' : ''}>
+        <div className="capa"><button type="button" className="abrir3d" aria-label={t.abrir(p.nome)} onClick={() => aoAbrir(v.caminho)}><Capa versao={v} /></button></div>
+        <div className="corpo">
+          <h3><span>{v.pasta || arquivo || t.arquivos}</span>{v.estado && <span className="estado">{estado(v.estado)}</span>}</h3>
+          {v.resumo && <p>{v.resumo}</p>}
+          {p.versoes.length > 1 && <p>{t.versoes(p.versoes.length)}</p>}
+          {tags.length > 0 && <div className="tags">{tags.map((x) => <button key={x} type="button" className="tag" onClick={() => aoEscolherTag(x)}>{x}</button>)}</div>}
+          {comGuia && <div className="acoes"><button type="button" onClick={() => aoAbrir(comGuia.caminho, true)}>{t.comoMontar}{comGuia !== v && ` (${nomeCurto(comGuia)})`}</button></div>}
         </div>
-      </div>
-      <div className="versoes">
-        {emOrdem(p.versoes).map((v) => {
-          const nome = v.pasta || t.arquivos, tags = tagsDaVersao(v);
-          return (
-            <article key={v.caminho} className={ehAtual(v) ? 'atual' : ''}>
-              <div className="capa"><button type="button" className="abrir3d" aria-label={t.abrir(`${p.nome}, ${nome}`)} onClick={() => aoAbrir(v.caminho)}><Capa versao={v} /></button></div>
-              <div className="corpo">
-                <h3><span>{v.pasta || v.arquivos.find((a) => a.caminho === v.capa)?.nome || nome}</span>{v.estado && <span className="estado">{estado(v.estado)}</span>}</h3>
-                {v.resumo && <p>{v.resumo}</p>}
-                {tags.length > 0 && <div className="tags">{tags.map((x) => <button key={x} type="button" className="tag" onClick={() => aoEscolherTag(x)}>{x}</button>)}</div>}
-              </div>
-            </article>
-          );
-        })}
-      </div>
-      {p.nota && <p className="nota">{p.nota}</p>}
+      </article>
     </section>
   );
 }

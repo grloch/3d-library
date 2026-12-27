@@ -1,6 +1,6 @@
 import type { Idioma } from './idiomas';
 
-export type TipoArquivo = 'modelo' | 'documento' | 'outro';
+export type TipoArquivo = 'modelo' | 'guia' | 'documento' | 'outro';
 
 export interface Arquivo {
   /** Caminho relativo à pasta da versão, com barras normais. */
@@ -85,6 +85,12 @@ export interface Api {
   /** Abre o modelo no programa padrão do computador, que costuma ser o fatiador. Nunca imprime. */
   abrirModelo(caminho: string): Promise<void>;
   abrirDocumento(caminho: string): Promise<void>;
+  /** Texto de um arquivo .md. */
+  lerGuia(caminho: string): Promise<string>;
+  /** Imagem citada em um guia, com o endereço relativo à pasta dele. */
+  lerImagemDoGuia(guia: string, endereco: string): Promise<{ bytes: Uint8Array<ArrayBuffer>; tipo: string }>;
+  /** Abre um endereço da internet no navegador. */
+  abrirLink(endereco: string): Promise<void>;
   copiarCaminho(caminho: string): Promise<void>;
   atualizacao(): Promise<Atualizacao>;
   /** Fecha o app, instala a versão baixada e abre de novo. */

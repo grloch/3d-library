@@ -38,7 +38,7 @@ The menu on the left lists groups, which are the first folders inside the one yo
 
 ### View in 3D
 
-Click a project's picture.
+Each project has one card, with its latest version: the one with the highest number. Click the picture to open it. The other versions are at the top of the window.
 
 - **Rotate:** drag.
 - **Zoom:** mouse wheel.
@@ -46,9 +46,31 @@ Click a project's picture.
 - **Reset:** double-click.
 - **Separate parts:** the slider appears when the file has more than one part to separate.
 
-Click another STL or 3MF in the list to switch models. PDF, HTML, text and image files open in their default app. **Open folder** opens the file manager.
+Click another STL or 3MF in the list to switch models. Markdown files (`.md`) open next to the model. PDF, HTML, text and image files open in their default app. **Open folder** opens the file manager.
 
 **Open in slicer** opens the model in your computer's default app for that type of file. If another app opens, set your slicer as the default for STL and 3MF. Nothing is printed.
+
+### Assembly guides
+
+A file named `montagem.md`, `assembly.md` or `montaje.md` in a version folder adds a **How to assemble** button. The guide opens next to the 3D model, and in each step the parts move into place. What you check off is remembered, and the file is not changed.
+
+A step is a third-level heading with a number. A comment, invisible in other Markdown readers, says what the model shows:
+
+```markdown
+### 1. Place the blade
+
+<!-- 3d: 1 3:+z -->
+
+- Hold it by the back edge.
+```
+
+| Comment | What you see |
+|---|---|
+| `3d: 1 3:+z` | Part 1 in place and part 3 arriving from above. The side is `+x`, `-x`, `+y`, `-y`, `+z` or `-z`, in the model's own axes |
+| `3d: tudo` or `3d: all` | The whole model |
+| `3d: separado` or `3d: apart` | The parts separated |
+
+Parts are numbered in the order they appear in the file. The model is the STL or 3MF with `montado` or `assembled` in its name, or the first one if there is none. Pictures use paths relative to the guide.
 
 ### Tags
 
@@ -140,13 +162,13 @@ To add a language, copy `src/shared/idiomas/en.ts`, translate it and register it
 
 ### Publish a new version
 
-1. Change `version` in `package.json`, for example to `1.0.4`.
+1. Change `version` in `package.json`, for example to `1.0.5`.
 2. Commit, then create and push the tag:
 
 ```powershell
-git commit -am "Version 1.0.4"
-git tag v1.0.4
-git push origin main v1.0.4
+git commit -am "Version 1.0.5"
+git tag v1.0.5
+git push origin main v1.0.5
 ```
 
 GitHub Actions builds the installers and publishes the release. Installed copies pick it up by themselves.

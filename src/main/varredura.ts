@@ -9,7 +9,8 @@ const GENERICAS: ReadonlySet<string> = new Set(['files', 'file', 'stl', 'stls', 
 const VERSAO = /^(v|ver|vers[aã]o|version|versi[oó]n|rev)[\s._-]*\d+(?=$|[\s._-])/i;
 const STL = /\.stl$/i;
 const MODELO = /\.(stl|3mf)$/i;
-export const DOCUMENTO = /\.(pdf|html?|txt|md|png|jpe?g|webp)$/i;
+export const DOCUMENTO = /\.(pdf|html?|txt|png|jpe?g|webp)$/i;
+const GUIA = /\.md$/i;
 const DADOS = 'projeto.json';
 const PROFUNDIDADE_MAXIMA = 10;
 const AO_MESMO_TEMPO = 32;
@@ -22,7 +23,7 @@ const ordenar = (a: string, b: string): number => a.localeCompare(b, undefined, 
 const texto = (x: unknown): string => (typeof x === 'string' ? x : '');
 const generica = (p: Pasta): boolean => GENERICAS.has(p.nome.toLowerCase());
 export const ignorada = (nome: string): boolean => /^[.$]/.test(nome) || IGNORAR.has(nome.toLowerCase());
-export const tipoDe = (nome: string): TipoArquivo => (MODELO.test(nome) ? 'modelo' : DOCUMENTO.test(nome) ? 'documento' : 'outro');
+export const tipoDe = (nome: string): TipoArquivo => (MODELO.test(nome) ? 'modelo' : GUIA.test(nome) ? 'guia' : DOCUMENTO.test(nome) ? 'documento' : 'outro');
 
 export async function emLotes<T, R>(itens: readonly T[], fazer: (item: T) => Promise<R>): Promise<R[]> {
   const saida: R[] = [];

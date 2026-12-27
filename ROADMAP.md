@@ -12,6 +12,8 @@ What works today, what comes next and what to know before changing the code. The
 - [x] Sort by name, date or size (1.0.3)
 - [x] Open a file in the slicer (1.0.3)
 - [x] Export and import tags, for backup or a second computer (1.0.3)
+- [x] One card per project, with its latest version (1.0.4)
+- [x] Assembly guides in Markdown, with the parts moving into place in 3D (1.0.4)
 - [x] English, Portuguese and Spanish, following the computer's language
 - [x] Installers for Windows and Linux, built by CI
 - [x] Automatic updates: close, update and open again (written, not yet tried with a published version)
@@ -32,6 +34,9 @@ What works today, what comes next and what to know before changing the code. The
 ### Tags
 - [ ] Tag several files at once
 - [ ] Rename and merge tags
+
+### Assembly
+- [ ] Click a part to see its number, to make writing guides easier
 
 ### Browsing
 - [ ] Favorites
@@ -83,6 +88,7 @@ What works today, what comes next and what to know before changing the code. The
 | Preparing a model to be drawn | `src/renderer/src/modelo/montar.ts` |
 | Exploded view | `src/renderer/src/modelo/explodir.ts` |
 | Drawing (plain WebGL, no 3D library) | `src/renderer/src/modelo/visor.ts` |
+| Assembly guides and their steps | `src/renderer/src/guia/` |
 | Search and filters | `src/renderer/src/filtros.ts` |
 
 - Names and comments in the code are in Portuguese. User-facing text goes in `src/shared/idiomas/`, in all three languages; a missing text is a type error.

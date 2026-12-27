@@ -16,7 +16,7 @@ export function App({ inicio }: { inicio: Preferencias }) {
   const [escolha, setEscolha] = useState(inicio.idioma), lingua = useMemo(() => criarLingua(escolha, inicio.idiomasDoSistema), [escolha, inicio]), { t } = lingua;
   const [ordem, setOrdem] = useState(inicio.ordem);
   const [biblioteca, setBiblioteca] = useState<Biblioteca | null>(null), [filtros, setFiltros] = useState(SEM_FILTROS);
-  const [aberto, setAberto] = useState<{ projeto: string; versao: string } | null>(null), [recado, setRecado] = useState({ texto: '', ver: false });
+  const [aberto, setAberto] = useState<{ projeto: string; versao: string; guia: boolean } | null>(null), [recado, setRecado] = useState({ texto: '', ver: false });
   const espera = useRef(0), leitura = useRef(0);
 
   const avisar = useCallback((texto: string) => {
@@ -68,13 +68,13 @@ export function App({ inicio }: { inicio: Preferencias }) {
             {visiveis.map(({ grupo, lista }) => (
               <Fragment key={grupo}>
                 {valendo.grupo === null && grupos.length > 1 && <h2 className="assunto">{nomeDoGrupo(grupo)}</h2>}
-                <div className="lista">{lista.map((p) => <CartaoProjeto key={p.caminho} projeto={p} aoAbrir={(versao) => setAberto({ projeto: p.caminho, versao })} aoEscolherTag={(x) => mudarFiltros({ tags: [x] })} />)}</div>
+                <div className="lista">{lista.map((p) => <CartaoProjeto key={p.caminho} projeto={p} aoAbrir={(versao, guia = false) => setAberto({ projeto: p.caminho, versao, guia })} aoEscolherTag={(x) => mudarFiltros({ tags: [x] })} />)}</div>
               </Fragment>
             ))}
           </main>
         </div>
         <Atualizador />
-        {aberto && projetoAberto && <Janela3d key={aberto.projeto} projeto={projetoAberto} versao={aberto.versao} tags={tags.map((x) => x.nome)} aoTrocar={(versao) => setAberto({ ...aberto, versao })} aoFechar={fechar} aoMudar={listar} />}
+        {aberto && projetoAberto && <Janela3d key={aberto.projeto} projeto={projetoAberto} versao={aberto.versao} comGuia={aberto.guia} tags={tags.map((x) => x.nome)} aoTrocar={(versao) => setAberto({ ...aberto, versao })} aoFechar={fechar} aoMudar={listar} />}
         <div className={recado.ver ? 'recado ver' : 'recado'} role="status">{recado.texto}</div>
       </Recado>
     </ContextoDaLingua>

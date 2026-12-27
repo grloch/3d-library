@@ -16,16 +16,12 @@ nav button[aria-pressed=true] span{color:inherit}
 .assunto{font-size:28px;font-weight:650;letter-spacing:-.015em;margin:44px 0 0}
 main>:first-child{margin-top:0}
 @media(max-width:760px){.pagina{display:block;padding:0 18px}header{position:static;max-height:none;padding:22px 0 0}main{padding-top:26px}nav{flex-direction:row;flex-wrap:wrap}nav button{border-color:var(--linha)}}
-/* Projetos de uma versão ficam lado a lado. Os que têm várias ocupam a linha inteira. */
 .lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:32px 16px;margin-top:18px}
 section{min-width:0;display:flex;flex-direction:column}
-section.varias{grid-column:1/-1}
-section:not(.varias) h2{font-size:18px;overflow-wrap:anywhere}
-section:not(.varias) .versoes{grid-template-columns:1fr;margin-top:12px}
+.lista h2{font-size:18px;overflow-wrap:anywhere}
+.lista article{margin-top:12px}
+.descricao{margin:4px 0 0;color:var(--suave);font-size:15px}
 h2{font-size:23px;line-height:1.2;margin:0;font-weight:650}
-.topo{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:start}
-.topo p{margin:4px 0 0;color:var(--suave);max-width:68ch}
-.versoes{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;margin-top:18px}
 article{background:var(--painel);border:1px solid var(--linha);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
 article.atual{border-color:var(--marca)}
 .capa{height:190px;background:#e4e8e5;display:grid;place-items:center;color:#5c6662;font-size:14px;border-bottom:1px solid var(--linha)}
@@ -75,7 +71,7 @@ button.forte{background:var(--marca);border-color:var(--marca);color:var(--paine
 button:hover,.botao:hover{border-color:var(--marca)}
 button:disabled{opacity:.5;cursor:default;border-color:var(--linha)}
 :focus-visible{outline:2px solid var(--marca);outline-offset:2px}
-.nota{margin:14px 0 0;font-size:14px;color:var(--suave);max-width:80ch}
+.nota{font-size:14px;overflow-wrap:anywhere}
 .aviso{color:#b3401c;font-weight:600}
 .recado{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--tinta);color:var(--fundo);padding:10px 16px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .15s;max-width:90vw;overflow-wrap:anywhere}
 .recado.ver{opacity:1}
@@ -111,3 +107,31 @@ select{font:inherit;font-weight:400;color:var(--tinta);background:var(--painel);
 .versao{margin:14px 0 0;font-size:13px;color:var(--suave)}
 .atualizador{position:fixed;right:24px;bottom:24px;display:flex;align-items:center;gap:14px;padding:12px 14px 12px 18px;border-radius:12px;background:var(--painel);border:1px solid var(--marca);box-shadow:0 6px 24px rgba(12,16,15,.18);font-size:14px;max-width:calc(100vw - 48px)}
 .atualizador p{margin:0}
+dialog.comGuia{width:min(1280px,96vw);height:min(860px,94vh)}
+.guia{width:min(460px,46%);padding:0;gap:0;overflow:hidden}
+.textoDoGuia{flex:1;min-height:0;overflow:auto;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.textoDoGuia>*{flex:none}
+.textoDoGuia>button:first-child{align-self:flex-start}
+.textoDoGuia h2{font-size:21px}
+.textoDoGuia h3{font-size:18px;margin-top:10px}
+.textoDoGuia h4{font-size:15px;margin:4px 0 0}
+.textoDoGuia p{color:inherit;overflow-wrap:anywhere}
+.textoDoGuia ul,.textoDoGuia ol{font-size:15px;padding-left:20px;list-style:disc}
+.textoDoGuia ol{list-style:decimal}
+.textoDoGuia li{display:list-item;border:0;padding:3px 0;overflow-wrap:anywhere}
+.textoDoGuia li.marcar{display:flex;gap:10px;justify-content:flex-start;margin-left:-20px}
+.textoDoGuia input{width:18px;height:18px;margin:3px 0 0;padding:0;flex:none;accent-color:var(--marca)}
+.textoDoGuia li span:last-child{color:inherit;white-space:normal}
+.textoDoGuia img{display:block;width:100%;border-radius:8px}
+.textoDoGuia blockquote{margin:0;padding:10px 14px;border-radius:8px;border-left:3px solid #b3401c;background:var(--cama)}
+.textoDoGuia pre{margin:0;overflow:auto;font-size:13px}
+.textoDoGuia hr{width:100%;border:0;border-top:1px solid var(--linha)}
+.textoDoGuia .semImagem{color:var(--suave);font-style:italic}
+.etapa{gap:10px;padding:12px;border:1px solid var(--linha);border-radius:10px;content-visibility:visible;scroll-margin-top:0}
+.etapa.atual{border-color:var(--marca)}
+.etapa label{display:flex;gap:10px;font-weight:600;cursor:pointer}
+.tituloDaEtapa{border:0;padding:0;text-align:left;font-size:16px}
+.etapa.atual .tituloDaEtapa{color:var(--marca)}
+.passos{flex-direction:row;align-items:center;justify-content:space-between;margin:0;padding:12px 18px;border-top:1px solid var(--linha)}
+.passos .forte{background:var(--marca);border-color:var(--marca);color:var(--painel)}
+@media(max-width:720px){.guia{width:auto;max-height:55%}}

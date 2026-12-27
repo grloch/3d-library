@@ -7,6 +7,8 @@ import type { Peca, Vetor } from './tipos';
 const DIVISOES = 65535;
 /** Suaviza a luz entre faces com menos de uns 35 graus e mantém as quinas. */
 const COSSENO_DA_QUINA = 0.82;
+/** Um guia de montagem não passa disto. Acima, é um modelo com detalhes soltos. */
+const CORPOS_MAXIMOS = 300;
 
 /** Sem `separar`, pula a busca por peças soltas, que as capas não usam. */
 export function montar(v: Triangulos, separar = true): Peca {
@@ -46,5 +48,25 @@ export function montar(v: Triangulos, separar = true): Peca {
     const l = Math.hypot(x, y, z) || 1;
     normais[3 * i] = x / l; normais[3 * i + 1] = y / l; normais[3 * i + 2] = z / l;
   }
-  return { medidas, vertices: n, posicoes: pos, normais, ...(separar ? explodir(pos, fn, ar, f, ids.size, medidas) : inteira(pos, medidas)) };
+  const { tris, ...explosao } = separar ? explodir(pos, fn, ar, f, ids.size, medidas) : inteira(pos, medidas);
+  const peca: Peca = { medidas, vertices: n, posicoes: pos, normais, ...explosao, corpos: [] };
+  return tris.length <= CORPOS_MAXIMOS ? juntarCorpos(peca, tris) : peca;
+}
+
+/** Põe os triângulos de cada corpo em sequência, para dar para desenhar um de cada vez. */
+function juntarCorpos(p: Peca, tris: number[][]): Peca {
+  let i = 0, emOrdem = true;
+  const corpos = tris.map((lista): [number, number] => {
+    const inicio = i;
+    for (const t of lista) if (t !== i++) emOrdem = false;
+    return [3 * inicio, 3 * lista.length];
+  });
+  if (emOrdem) return { ...p, corpos };
+  const arrumar = (de: Float32Array<ArrayBuffer>): Float32Array<ArrayBuffer> => {
+    const para = new Float32Array(de.length);
+    let o = 0;
+    for (const lista of tris) for (const t of lista) { for (let k = 0; k < 9; k++) para[o + k] = de[9 * t + k]; o += 9; }
+    return para;
+  };
+  return { ...p, corpos, posicoes: arrumar(p.posicoes), normais: arrumar(p.normais), deslocamentos: arrumar(p.deslocamentos) };
 }

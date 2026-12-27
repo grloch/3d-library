@@ -65,3 +65,12 @@ test('não separa peça única, nem quando é só para a capa', () => {
   expect(capa.posicoes).toEqual(inteira.posicoes);
   expect(capa.normais).toEqual(inteira.normais);
 });
+
+test('junta os triângulos de cada corpo, inclusive os finos', () => {
+  const a = caixa([0, 0, 0], [10, 10, 10]), fina = caixa([2, 2, 10.5], [6, 6, 0.5]);
+  const misturado = Array.from({ length: 12 }, (_, t) => [...a.slice(9 * t, 9 * t + 9), ...fina.slice(9 * t, 9 * t + 9)]).flat();
+  const p = montar(new Float32Array(misturado) as Triangulos);
+  expect(p.corpos).toEqual([[0, 36], [36, 36]]);
+  const altura = (de: number): number => { const z = Array.from({ length: 36 }, (_, i) => p.posicoes[3 * (de + i) + 2]); return Math.max(...z) - Math.min(...z); };
+  expect([altura(0), altura(36)]).toEqual([10, 0.5]);
+});
