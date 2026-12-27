@@ -18,6 +18,18 @@ What works today, what comes next and what to know before changing the code. The
 - [x] Installers for Windows and Linux, built by CI
 - [x] Automatic updates: close, update and open again (written, not yet tried with a published version)
 
+## Done (1.1)
+
+- [x] Full window width, cards of the same size, icons instead of rows of buttons
+- [x] Menu that collapses, folders inside folders, search inside the tags, and a Settings window
+- [x] Descriptions of projects, versions and folders edited in the app
+- [x] Add files, folders, zips and links, several at once, copying or cutting
+- [x] Move projects between folders
+- [x] Turn files or a folder into the next version of a project
+- [x] Link to the original project, with modified versions marked as remix
+- [x] Tag window, slideshow of the parts, manual button, and the view back to the start when the part changes
+- [x] Help for first-time users, in the three languages
+
 ## Now: confirm 1.0 on Windows
 
 1.0.2 is the first published version: the releases of the two tags before it stopped on a failing test. The app opens and shows, tags and watches models on Windows. These still need a check:
@@ -40,11 +52,10 @@ What works today, what comes next and what to know before changing the code. The
 
 ### Browsing
 - [ ] Favorites
-- [ ] Drop a folder on the window to add it
 - [ ] Choose which folder names are skipped (today `temp`, `tmp` and `node_modules` are fixed)
 
 ### Files
-- [ ] Edit name, description, status and notes in the app, instead of writing `projeto.json` by hand. Saved in the app's data folder, like the tags
+- [ ] Edit status and notes in the app too
 - [ ] Accept `project.json` with English keys as well as `projeto.json`
 - [ ] Find identical copies. Compare size first, then the whole file: the quick fingerprint only reads both ends
 
@@ -59,7 +70,10 @@ What works today, what comes next and what to know before changing the code. The
 - [ ] STEP files (needs a CAD engine, much larger than the rest of the app)
 - [ ] Show the colors stored in 3MF files
 - [ ] Measure distances in the viewer
-- [ ] Code signing, so Windows stops warning about an unknown publisher
+- [ ] Code signing. Edge and Windows SmartScreen warn about each new installer because it is unsigned and rarely downloaded; no virus was found. The warning may take a while to go away even after signing
+  - [ ] Apply to the [SignPath Foundation](https://signpath.org), free for open source (needs the repository owner)
+  - [ ] Once approved, sign the Windows installer in the release workflow
+  - [ ] Check that automatic updates still work from an unsigned version to a signed one
 - [ ] macOS (automatic updates there require a signed app)
 
 ## Known limits
@@ -71,15 +85,18 @@ What works today, what comes next and what to know before changing the code. The
 
 ## Principles
 
-- **Never change the user's folders.** Tags, settings and covers live in the app's own data folder. In-app editing must follow this too.
+- **Only change the user's folders when asked.** Adding, moving, renaming and editing descriptions happen only through an explicit action, never overwrite a file and never delete one. Tags, settings and covers live in the app's own data folder.
 - **Never start a print.** Opening a slicer is fine; sending a job to a printer is not something the app does by itself.
-- **Work offline.** The only network access is the update check.
+- **Work offline.** The only network access is the update check and a link the user pastes.
+- **Respect the sites.** MakerWorld, Printables and Thingiverse ask for a sign-in or block programs. The app opens the page and takes the file from Downloads, and does not work around that.
 
 ## Notes for contributors
 
 | Topic | Where |
 |---|---|
 | How folders become projects | `src/main/varredura.ts` |
+| Adding, moving and editing projects | `src/main/organizar.ts` |
+| Names suggested from files and links | `src/shared/nomes.ts` |
 | Settings, and how tags follow files | `src/main/dados.ts` |
 | Folder watching, window and requests from the screen | `src/main/index.ts` |
 | Automatic updates | `src/main/atualizacao.ts` |
@@ -93,6 +110,7 @@ What works today, what comes next and what to know before changing the code. The
 
 - Names and comments in the code are in Portuguese. User-facing text goes in `src/shared/idiomas/`, in all three languages; a missing text is a type error.
 - Every path that comes from the screen must pass through `permitido()` in `src/main/index.ts`, which rejects anything outside the chosen folders.
+- What the main process imports from npm must be in `dependencies`. Bundled into it, `fflate` stopped the app from opening, and the tests do not see that.
 - Models are read in workers, so the screen does not freeze. Covers have their own, so they do not delay the model you open.
 - To run with a separate data folder, set `LIBRARY_3D_DADOS`.
 - The release tag must match `version` in `package.json`, or the release stops.

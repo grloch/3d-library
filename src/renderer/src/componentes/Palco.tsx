@@ -17,7 +17,7 @@ const entre = (v: number, min: number, max: number): number => Math.min(max, Mat
 interface Props {
   peca: Peca | null;
   aviso: string;
-  /** Muda quando outro arquivo é escolhido: centraliza de novo e junta as peças. */
+  /** Muda quando outro arquivo é escolhido: a vista volta ao início e as peças se juntam. */
   chave: string;
   /** Etapa de um guia de montagem. Sem ela, vale o controle Separar peças. */
   cena: Cena | null;
@@ -56,7 +56,7 @@ export function Palco({ peca, aviso, chave, cena }: Props) {
 
   useEffect(() => {
     setSeparacao(0);
-    camera.current = { ...camera.current, zoom: 1, x: 0, y: 0 };
+    camera.current = { ...CAMERA_INICIAL };
   }, [chave]);
   useEffect(() => { visor.current?.mostrar(peca); pintar(); }, [peca, pintar]);
   useEffect(pintar, [separacao, pintar]);

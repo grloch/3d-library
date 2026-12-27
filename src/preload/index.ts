@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { Api, Atualizacao } from '../shared/tipos';
 
 const api: Api = {
@@ -9,6 +9,15 @@ const api: Api = {
   escolherPastas: (titulo) => ipcRenderer.invoke('escolherPastas', titulo),
   removerPasta: (caminho) => ipcRenderer.invoke('removerPasta', caminho),
   mudarTags: (caminho, mudanca) => ipcRenderer.invoke('mudarTags', caminho, mudanca),
+  editarProjeto: (caminho, edicao) => ipcRenderer.invoke('editarProjeto', caminho, edicao),
+  editarPasta: (caminho, edicao) => ipcRenderer.invoke('editarPasta', caminho, edicao),
+  moverProjeto: (caminho, destino, novaPasta) => ipcRenderer.invoke('moverProjeto', caminho, destino, novaPasta),
+  escolherFontes: (tipo) => ipcRenderer.invoke('escolherFontes', tipo),
+  receberFontes: (arquivos) => ipcRenderer.invoke('receberFontes', arquivos.map((a) => webUtils.getPathForFile(a))),
+  novosDownloads: (desde) => ipcRenderer.invoke('novosDownloads', desde),
+  baixarLink: (endereco) => ipcRenderer.invoke('baixarLink', endereco),
+  adicionar: (adicao) => ipcRenderer.invoke('adicionar', adicao),
+  novaVersao: (projeto, pedido) => ipcRenderer.invoke('novaVersao', projeto, pedido),
   exportarTags: (titulo) => ipcRenderer.invoke('exportarTags', titulo),
   importarTags: (titulo) => ipcRenderer.invoke('importarTags', titulo),
   lerModelo: (caminho) => ipcRenderer.invoke('lerModelo', caminho),

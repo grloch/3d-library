@@ -2,7 +2,7 @@
 
 A desktop app to browse your 3D printing files. Pick one or more folders and it finds the STL and 3MF files, groups them into projects, recognizes versions and shows everything in 3D.
 
-It only reads your folders. It never moves, renames or deletes anything in them.
+Nothing in your folders changes unless you ask. The app can add, move and describe projects, but it never overwrites a file and never deletes a project.
 
 ## Install
 
@@ -21,7 +21,7 @@ The app looks for a new version when it opens and every 4 hours, and downloads i
 
 ### Choose folders
 
-Click **Add folders** and select one or more (use Ctrl or Shift to select several). They are remembered for next time. The × next to a name removes the folder from the list and leaves its files alone.
+Click **Add folders** and select one or more (use Ctrl or Shift to select several). They are remembered for next time. To add or remove folders later, open **Settings**. Removing a folder from the list leaves its files alone.
 
 While the app is open, anything you create, replace, rename or delete in those folders shows up by itself.
 
@@ -34,7 +34,9 @@ While the app is open, anything you create, replace, rename or delete in those f
 | Models inside `files`, `stl`, `models` or similar | One project, as in downloaded packages |
 | Other folders with models | Other projects |
 
-The menu on the left lists groups, which are the first folders inside the one you chose. Hidden folders and folders named `temp`, `tmp` or `node_modules` are skipped.
+A `montagem`, `assembly` or `montaje` folder inside a version holds the guide's pictures and the assembled model. It is not listed with the other files.
+
+The menu on the left lists your folders. Click one to see only what is in it. Click the pencil to give it a name and a description, which are used only inside the app. Hidden folders and folders named `temp`, `tmp` or `node_modules` are skipped.
 
 ### View in 3D
 
@@ -46,9 +48,39 @@ Each project has one card, with its latest version: the one with the highest num
 - **Reset:** double-click.
 - **Separate parts:** the slider appears when the file has more than one part to separate.
 
-Click another STL or 3MF in the list to switch models. Markdown files (`.md`) open next to the model. PDF, HTML, text and image files open in their default app. **Open folder** opens the file manager.
+Click another STL or 3MF in the list to switch models. The view goes back to the start each time. The play button goes through all the parts and versions by itself.
 
-**Open in slicer** opens the model in your computer's default app for that type of file. If another app opens, set your slicer as the default for STL and 3MF. Nothing is printed.
+Markdown files (`.md`) open next to the model. PDF, HTML, text and image files open in their default app. A PDF with `manual` in its name gets a **Manual** button, even when it is in an earlier version.
+
+The icon next to an STL or 3MF opens it in your slicer: the file opens in your computer's default app for that type of file. If the wrong app opens, set your slicer as the default for STL and 3MF. Nothing is printed.
+
+### Add models
+
+Click **Add models**, or drag files into the window. There are three steps:
+
+1. **Choose** STL, 3MF or zip files, or whole folders. You can add several at once.
+2. **Name** each one. A clean name is suggested from the file name. A description and a link are optional.
+3. **Save**: pick the folder, and whether to copy the files or cut them from where they are.
+
+You can also paste a link. If it points straight to an STL, 3MF or zip, the app downloads it. For pages such as MakerWorld, the page opens in your browser: download the file there, and it shows up in the list as soon as it reaches your Downloads folder. These sites ask you to sign in, so the app does not download from them by itself.
+
+Each item becomes a project with a `v01-original` folder. If there is already a folder with that name, the new one gets a number.
+
+### Add a version
+
+Open a project and click the **+** next to its versions, or drag files into its window. What you choose, one or more files or a folder, becomes the next version: after `v02` comes `v03`. Write what changed and it goes into the folder name, as in `v03-taller-base`. The new version can be marked as current, and the one that was current becomes old.
+
+This also works in a project that has no version folders yet. Its files stay where they are and count as the original.
+
+### Edit and move
+
+Open a project and double-click its name, the description on the left or the version description on the right. Enter saves and Esc cancels.
+
+**Move to another folder** takes the whole project, with every version. If the destination already has a folder with the same name, nothing is moved.
+
+### Downloaded projects and remixes
+
+A project with a link to the original shows a link icon on its card. Its other versions are marked as **Remix**, in another color. Uncheck **Remix** on a version that is not one.
 
 ### Assembly guides
 
@@ -74,11 +106,11 @@ Parts are numbered in the order they appear in the file. The model is the STL or
 
 ### Tags
 
-With a model open, type in **New tag** and press Enter. Separate several tags with commas.
+With a model open, click the label icon. Click a tag to add or remove it, or type a new one and press Enter. Separate several tags with commas.
 
 A tag belongs to the file and stays with it if you rename, move or edit it. Identical copies of a file share the same tags until one of them is edited.
 
-To back up your tags or take them to another computer, use **Export** and **Import** under **Tag backup**. Importing adds to the tags you already have. The files are found by their content, so names and folders may differ.
+To back up your tags or take them to another computer, use **Export** and **Import** in **Settings**. Importing adds to the tags you already have. The files are found by their content, so names and folders may differ.
 
 ### Search
 
@@ -94,25 +126,28 @@ Sort by name, newest or largest in the menu on the left. The choice is remembere
 
 ### Language
 
-The app follows your computer's language: English, Portuguese or Spanish. Any other language falls back to English. You can change it in the menu on the left.
+The app follows your computer's language: English, Portuguese or Spanish. Any other language falls back to English. You can change it in **Settings**.
 
-### Descriptions and status (optional)
+### The projeto.json file
 
-A `projeto.json` file in the project folder adds a name, a description and a summary for each version:
+Names, descriptions and links are saved in a `projeto.json` file in the project folder. You can also write it by hand. The app keeps anything in it that it does not know, and does not touch a file that has an error:
 
 ```json
 {
   "nome": "Headphone stand",
   "descricao": "Clips to the side of the desk.",
   "nota": "PLA, 4 walls.",
+  "link": "https://example.com/original",
   "versoes": {
     "v01": { "estado": "Antiga", "resumo": "First try." },
-    "v02": { "estado": "Atual", "resumo": "Wider hook." }
+    "v02": { "estado": "Atual", "resumo": "Wider hook.", "remix": true }
   }
 }
 ```
 
 The statuses `Original`, `Atual` (current), `Antiga` (old) and `Impressa` (printed) are translated. Any other text is shown as written.
+
+Folder names and descriptions are saved in a `pasta.json` file in that folder.
 
 ### Where your data is
 
@@ -148,7 +183,7 @@ While `yarn dev` is running, just save the file:
 | `yarn installer` | Creates the installer for your system in `dist/` |
 
 ```
-src/main/       window, folder scan, tags, settings and updates
+src/main/       window, folder scan, adding and moving, tags, settings and updates
 src/preload/    safe bridge between the screen and the system
 src/renderer/   React screen and 3D viewer
 src/shared/     types, tags and the texts in three languages
@@ -162,13 +197,13 @@ To add a language, copy `src/shared/idiomas/en.ts`, translate it and register it
 
 ### Publish a new version
 
-1. Change `version` in `package.json`, for example to `1.0.5`.
+1. Change `version` in `package.json`, for example to `1.1.1`.
 2. Commit, then create and push the tag:
 
 ```powershell
-git commit -am "Version 1.0.5"
-git tag v1.0.5
-git push origin main v1.0.5
+git commit -am "Version 1.1.1"
+git tag v1.1.1
+git push origin main v1.1.1
 ```
 
 GitHub Actions builds the installers and publishes the release. Installed copies pick it up by themselves.

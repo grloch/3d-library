@@ -1,30 +1,44 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { chaveDeTexto } from '../../shared/tags';
-import type { Biblioteca, Preferencias } from '../../shared/tipos';
+import type { Biblioteca, PastaDaBiblioteca, Preferencias } from '../../shared/tipos';
+import { Adicionar } from './componentes/Adicionar';
+import { Ajuda } from './componentes/Ajuda';
 import { Atualizador } from './componentes/Atualizador';
 import { CartaoProjeto } from './componentes/CartaoProjeto';
+import { BotaoPastas, Configuracoes } from './componentes/Configuracoes';
+import { EditarPasta } from './componentes/EditarPasta';
+import { BotaoIcone } from './componentes/Icone';
 import { Janela3d } from './componentes/Janela3d';
-import { BotaoPastas, Lateral } from './componentes/Lateral';
-import { contarTags, filtrar, type Filtros, gruposDe, nomeDoGrupo, ordenar } from './filtros';
+import { Lateral } from './componentes/Lateral';
+import { agrupar, contarTags, dentroDe, filtrar, type Filtros, nomeDaPasta, ordenar } from './filtros';
 import { ContextoDaLingua, criarLingua } from './idioma';
 import { Recado } from './recado';
 
 const TEMPO_DO_RECADO_MS = 2600;
-const SEM_FILTROS: Filtros = { busca: '', grupo: null, tags: [] };
+const SEM_FILTROS: Filtros = { busca: '', pasta: null, tags: [] };
+/** A janela aberta pelo menu. */
+type Aberta = { tipo: 'ajuda' | 'configuracoes' } | { tipo: 'adicionar'; soltos: File[] } | { tipo: 'pasta'; pasta: PastaDaBiblioteca };
+
+const VAZIA: Biblioteca = { pastas: [], arvore: [], projetos: [] };
 
 export function App({ inicio }: { inicio: Preferencias }) {
   const [escolha, setEscolha] = useState(inicio.idioma), lingua = useMemo(() => criarLingua(escolha, inicio.idiomasDoSistema), [escolha, inicio]), { t } = lingua;
   const [ordem, setOrdem] = useState(inicio.ordem);
   const [biblioteca, setBiblioteca] = useState<Biblioteca | null>(null), [filtros, setFiltros] = useState(SEM_FILTROS);
   const [aberto, setAberto] = useState<{ projeto: string; versao: string; guia: boolean } | null>(null), [recado, setRecado] = useState({ texto: '', ver: false });
+  const [janela, setJanela] = useState<Aberta | null>(null), balao = useRef<HTMLDivElement>(null);
   const espera = useRef(0), leitura = useRef(0);
 
   const avisar = useCallback((texto: string) => {
     setRecado({ texto, ver: true });
+    // Abrir de novo põe o recado por cima da janela que estiver aberta.
+    balao.current?.hidePopover();
+    balao.current?.showPopover();
     clearTimeout(espera.current);
-    espera.current = window.setTimeout(() => setRecado({ texto, ver: false }), TEMPO_DO_RECADO_MS);
+    espera.current = window.setTimeout(() => { setRecado({ texto, ver: false }); balao.current?.hidePopover(); }, TEMPO_DO_RECADO_MS);
   }, []);
-  const fechar = useCallback(() => setAberto(null), []);
+  const fechar = useCallback(() => setAberto(null), []), fecharJanela = useCallback(() => setJanela(null), []);
+  const trocar = useCallback((versao: string) => setAberto((antes) => antes && { ...antes, versao }), []);
   const mudarFiltros = useCallback((f: Partial<Filtros>) => setFiltros((antes) => ({ ...antes, ...f })), []);
   const listar = useCallback(async () => {
     const vez = ++leitura.current, nova = await window.api.listar();
@@ -38,44 +52,51 @@ export function App({ inicio }: { inicio: Preferencias }) {
   }, [listar]);
   useEffect(() => { document.documentElement.lang = lingua.idioma; document.title = t.app; }, [lingua, t]);
 
-  const { pastas, projetos } = biblioteca ?? { pastas: [], projetos: [] };
-  const grupos = useMemo(() => gruposDe(projetos), [projetos]), tags = useMemo(() => contarTags(projetos), [projetos]);
-  // Um grupo ou uma tag que deixou de existir não pode esconder tudo.
+  const { pastas, arvore, projetos } = biblioteca ?? VAZIA;
+  const tags = useMemo(() => contarTags(projetos), [projetos]);
+  // Uma pasta ou uma tag que deixou de existir não pode esconder tudo.
   const valendo = useMemo<Filtros>(() => ({
     busca: filtros.busca,
-    grupo: filtros.grupo !== null && grupos.includes(filtros.grupo) ? filtros.grupo : null,
+    pasta: arvore.some((p) => p.caminho === filtros.pasta) ? filtros.pasta : null,
     tags: filtros.tags.filter((x) => tags.some((y) => chaveDeTexto(y.nome) === chaveDeTexto(x))),
-  }), [filtros, grupos, tags]);
-  const achados = useMemo(() => ordenar(filtrar(projetos, { ...valendo, grupo: null }), ordem), [projetos, valendo, ordem]);
-  const visiveis = grupos.filter((g) => valendo.grupo === null || g === valendo.grupo).map((g) => ({ grupo: g, lista: achados.filter((p) => p.grupo === g) })).filter((g) => g.lista.length);
+  }), [filtros, arvore, tags]);
+  const achados = useMemo(() => ordenar(filtrar(projetos, { ...valendo, pasta: null }), ordem), [projetos, valendo, ordem]);
+  const escolhida = arvore.find((p) => p.caminho === valendo.pasta);
+  const visiveis = useMemo(() => (escolhida ? [{ pasta: escolhida, lista: achados.filter((p) => dentroDe(escolhida.caminho, p.caminho)) }].filter((g) => g.lista.length) : agrupar(achados, arvore)), [achados, arvore, escolhida]);
   const projetoAberto = aberto && projetos.find((p) => p.caminho === aberto.projeto);
 
   return (
     <ContextoDaLingua value={lingua}>
       <Recado value={avisar}>
-        <div className="pagina">
+        <div className="pagina" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const soltos = [...e.dataTransfer.files]; if (soltos.length && arvore.length) setJanela({ tipo: 'adicionar', soltos }); }}>
           <Lateral
-            filtros={valendo} aoFiltrar={mudarFiltros} total={achados.length} tags={tags} pastas={pastas} aoMudarPastas={listar}
-            grupos={grupos.map((g) => ({ nome: g, quantos: achados.filter((p) => p.grupo === g).length }))}
+            filtros={valendo} aoFiltrar={mudarFiltros} total={achados.length} tags={tags}
+            pastas={arvore.map((pasta) => ({ pasta, quantos: achados.filter((p) => dentroDe(pasta.caminho, p.caminho)).length }))}
             ordem={ordem} aoMudarOrdem={(o) => { setOrdem(o); void window.api.mudarOrdem(o); }}
-            versao={inicio.versao} escolha={escolha} aoMudarIdioma={(i) => { setEscolha(i); void window.api.mudarIdioma(i); }}
+            podeAdicionar={arvore.length > 0} aoAdicionar={() => setJanela({ tipo: 'adicionar', soltos: [] })} aoEditarPasta={(pasta) => setJanela({ tipo: 'pasta', pasta })}
+            aoConfigurar={() => setJanela({ tipo: 'configuracoes' })} aoAjudar={() => setJanela({ tipo: 'ajuda' })}
           />
           <main>
             {!biblioteca && <p>{t.lendo}</p>}
-            {biblioteca && !pastas.length && <div className="inicio"><h2>{t.boasVindas}</h2><p>{t.boasVindasTexto}</p><BotaoPastas aoMudar={listar} forte /></div>}
+            {biblioteca && !pastas.length && <div className="inicio"><h2>{t.boasVindas}</h2><p>{t.boasVindasTexto}</p><div className="acoes"><BotaoPastas aoMudar={listar} forte /><button type="button" onClick={() => setJanela({ tipo: 'ajuda' })}>{t.comoFunciona}</button></div></div>}
             {pastas.length > 0 && !projetos.length && <p>{t.semModelos}</p>}
             {projetos.length > 0 && !visiveis.length && <div><p>{t.nadaEncontrado}</p><button type="button" onClick={() => setFiltros(SEM_FILTROS)}>{t.limparFiltros}</button></div>}
-            {visiveis.map(({ grupo, lista }) => (
-              <Fragment key={grupo}>
-                {valendo.grupo === null && grupos.length > 1 && <h2 className="assunto">{nomeDoGrupo(grupo)}</h2>}
+            <div className="grupos">{visiveis.map(({ pasta, lista }) => (
+              <div key={pasta.caminho} className="grupo">
+                <div className="assunto"><h2>{nomeDaPasta(pasta)}</h2><BotaoIcone icone="editar" titulo={t.editarPasta(nomeDaPasta(pasta))} classe="discreto" aoClicar={() => setJanela({ tipo: 'pasta', pasta })} /></div>
+                {pasta.descricao && <p className="descricao">{pasta.descricao}</p>}
                 <div className="lista">{lista.map((p) => <CartaoProjeto key={p.caminho} projeto={p} aoAbrir={(versao, guia = false) => setAberto({ projeto: p.caminho, versao, guia })} aoEscolherTag={(x) => mudarFiltros({ tags: [x] })} />)}</div>
-              </Fragment>
-            ))}
+              </div>
+            ))}</div>
           </main>
         </div>
         <Atualizador />
-        {aberto && projetoAberto && <Janela3d key={aberto.projeto} projeto={projetoAberto} versao={aberto.versao} comGuia={aberto.guia} tags={tags.map((x) => x.nome)} aoTrocar={(versao) => setAberto({ ...aberto, versao })} aoFechar={fechar} aoMudar={listar} />}
-        <div className={recado.ver ? 'recado ver' : 'recado'} role="status">{recado.texto}</div>
+        {aberto && projetoAberto && <Janela3d key={aberto.projeto} projeto={projetoAberto} versao={aberto.versao} comGuia={aberto.guia} tags={tags.map((x) => x.nome)} arvore={arvore} aoTrocar={trocar} aoFechar={fechar} aoMudar={listar} />}
+        {janela?.tipo === 'ajuda' && <Ajuda aoFechar={fecharJanela} />}
+        {janela?.tipo === 'configuracoes' && <Configuracoes pastas={pastas} temTags={tags.length > 0} escolha={escolha} versao={inicio.versao} aoMudarIdioma={(i) => { setEscolha(i); void window.api.mudarIdioma(i); }} aoMudar={listar} aoFechar={fecharJanela} />}
+        {janela?.tipo === 'adicionar' && <Adicionar arvore={arvore} pasta={valendo.pasta} soltos={janela.soltos} aoMudar={listar} aoFechar={fecharJanela} />}
+        {janela?.tipo === 'pasta' && <EditarPasta pasta={janela.pasta} aoMudar={listar} aoFechar={fecharJanela} />}
+        <div ref={balao} popover="manual" className={recado.ver ? 'recado ver' : 'recado'} role="status">{recado.texto}</div>
       </Recado>
     </ContextoDaLingua>
   );

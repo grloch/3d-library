@@ -1,15 +1,16 @@
 import { createHash } from 'node:crypto';
 import { type FSWatcher, watch } from 'node:fs';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, net, protocol, shell } from 'electron';
 import { ehIdioma } from '../shared/idiomas';
-import { type Biblioteca, ehOrdem, type Importacao, type MudancaDeTags, type Preferencias, type TipoArquivo } from '../shared/tipos';
+import { type Adicao, type Biblioteca, type EdicaoDePasta, type EdicaoDeProjeto, type Fonte, ehOrdem, type Importacao, type MudancaDeTags, type PedidoDeVersao, type Preferencias, type TipoArquivo } from '../shared/tipos';
 import { cuidarDasAtualizacoes } from './atualizacao';
 import { Dados } from './dados';
 import { contem, juntarPastas } from './pastas';
-import { ignorada, medir, tipoDe, varrer } from './varredura';
+import { adicionar, analisarFonte, editarPasta, editarProjeto, type FonteLocal, moverProjeto, novaVersao } from './organizar';
+import { ignorada, lerBiblioteca, medir, tipoDe } from './varredura';
 
 const ESQUEMA = 'app';
 const INICIO = `${ESQUEMA}://library/index.html`;
@@ -29,6 +30,8 @@ let janela: BrowserWindow | null = null;
 let dados: Dados;
 let vigias: FSWatcher[] = [];
 let espera: NodeJS.Timeout | undefined;
+/** O que o usuário escolheu para adicionar. A tela só conhece os números, nunca os caminhos. */
+const fontes = new Map<string, FonteLocal>();
 
 /** A tela só alcança o que está dentro das pastas que o usuário escolheu. */
 function permitido(caminho: unknown): string {
@@ -50,6 +53,47 @@ async function arquivoDaCapa(caminho: unknown): Promise<string> {
   return join(app.getPath('userData'), 'capas', `${chave}.png`);
 }
 
+/** Uma pasta da biblioteca que pode receber projetos ou mudar de nome. */
+async function permitidaComoPasta(caminho: unknown): Promise<string> {
+  const inteiro = permitido(caminho);
+  if (!(await stat(inteiro)).isDirectory()) throw new Error('Não é uma pasta.');
+  return inteiro;
+}
+
+const EXTENSAO_ACEITA = /\.(stl|3mf|zip)$/i;
+const DOWNLOAD_MAXIMO = 1024 ** 3;
+
+async function registrarFontes(caminhos: readonly string[]): Promise<Fonte[]> {
+  const saida: Fonte[] = [];
+  for (const c of caminhos.slice(0, 500)) {
+    const antiga = [...fontes.values()].find((f) => f.caminho === resolve(c)), mudou = antiga && (await stat(antiga.caminho).catch(() => null))?.mtimeMs !== antiga.modificado;
+    const f = antiga && !mudou && antiga.tipo !== 'pasta' ? antiga : await analisarFonte(resolve(c), antiga?.id ?? String(fontes.size + 1)).catch((erro) => { console.error('Fonte:', erro); return null; });
+    if (!f) continue;
+    fontes.set(f.id, f);
+    const { caminho: _, ...semCaminho } = f;
+    saida.push(semCaminho);
+  }
+  return saida;
+}
+
+async function baixar(endereco: unknown): Promise<Fonte> {
+  const url = new URL(String(endereco)), nome = basename(decodeURIComponent(url.pathname)).replace(/[<>:"/\\|?*]/g, '_');
+  if (!/^https?:$/.test(url.protocol) || !EXTENSAO_ACEITA.test(nome)) throw new Error('O endereço não aponta para um STL, 3MF ou zip.');
+  const r = await net.fetch(url.href);
+  if (!r.ok || !r.body) throw new Error(`O site respondeu ${r.status}.`);
+  const partes: Uint8Array[] = [];
+  let soma = 0;
+  for await (const parte of r.body as unknown as AsyncIterable<Uint8Array>) {
+    if ((soma += parte.length) > DOWNLOAD_MAXIMO) throw new Error('O arquivo é grande demais.');
+    partes.push(parte);
+  }
+  const arquivo = join(await mkdtemp(join(app.getPath('temp'), '3d-library-')), nome);
+  await writeFile(arquivo, Buffer.concat(partes));
+  const [f] = await registrarFontes([arquivo]);
+  if (!f) throw new Error('O arquivo baixado não tem nenhum modelo.');
+  return f;
+}
+
 async function abrir(inteiro: string): Promise<void> {
   const erro = await shell.openPath(inteiro);
   if (erro) throw new Error(erro);
@@ -58,11 +102,11 @@ async function abrir(inteiro: string): Promise<void> {
 async function listar(): Promise<Biblioteca> {
   const lidas = await Promise.all(dados.pastas.map(async (caminho) => {
     const disponivel = await stat(caminho).then((s) => s.isDirectory(), () => false);
-    return { pasta: { caminho, nome: basename(caminho) || caminho, disponivel }, projetos: disponivel ? await varrer(caminho) : [] };
+    return { pasta: { caminho, nome: basename(caminho) || caminho, disponivel }, ...(disponivel ? await lerBiblioteca(caminho) : { projetos: [], arvore: [] }) };
   }));
   const projetos = lidas.flatMap((l) => l.projetos), modelos = projetos.flatMap((p) => p.versoes.flatMap((v) => v.arquivos.filter((a) => a.tipo === 'modelo')));
   await dados.etiquetar(modelos);
-  return { pastas: lidas.map((l) => l.pasta), projetos };
+  return { pastas: lidas.map((l) => l.pasta), arvore: lidas.flatMap((l) => l.arvore), projetos };
 }
 
 const avisarMudanca = (): void => {
@@ -133,6 +177,33 @@ function registrarPedidos(): void {
   });
   ipcMain.handle('abrirModelo', (_e, caminho) => abrir(permitidoDoTipo(caminho, 'modelo')));
   ipcMain.handle('abrirDocumento', (_e, caminho) => abrir(permitidoDoTipo(caminho, 'documento')));
+  ipcMain.handle('editarProjeto', async (_e, caminho, edicao: EdicaoDeProjeto) => editarProjeto(await permitidaComoPasta(caminho), edicao));
+  ipcMain.handle('editarPasta', async (_e, caminho, edicao: EdicaoDePasta) => editarPasta(await permitidaComoPasta(caminho), edicao));
+  ipcMain.handle('moverProjeto', async (_e, caminho, destino, novaPasta) => {
+    const projeto = await permitidaComoPasta(caminho);
+    if (dados.pastas.some((p) => contem(projeto, p))) throw new Error('Esta é uma das pastas escolhidas.');
+    return moverProjeto(projeto, await permitidaComoPasta(destino), String(novaPasta), (c) => shell.trashItem(c));
+  });
+  ipcMain.handle('escolherFontes', async (_e, tipo) => {
+    if (!janela) return [];
+    const { canceled, filePaths } = await dialog.showOpenDialog(janela, tipo === 'pastas'
+      ? { properties: ['openDirectory', 'multiSelections'] }
+      : { properties: ['openFile', 'multiSelections'], filters: [{ name: 'STL, 3MF, ZIP', extensions: ['stl', '3mf', 'zip'] }] });
+    return canceled ? [] : registrarFontes(filePaths);
+  });
+  ipcMain.handle('receberFontes', (_e, caminhos: unknown) => registrarFontes(Array.isArray(caminhos) ? caminhos.filter((c) => typeof c === 'string' && c !== '') : []));
+  ipcMain.handle('novosDownloads', async (_e, desde) => {
+    const onde = app.getPath('downloads'), achados: string[] = [];
+    for (const nome of await readdir(onde)) {
+      if (!EXTENSAO_ACEITA.test(nome)) continue;
+      const s = await stat(join(onde, nome)).catch(() => null);
+      if (s?.isFile() && s.size > 0 && Math.max(s.birthtimeMs, s.ctimeMs) >= Number(desde)) achados.push(join(onde, nome));
+    }
+    return registrarFontes(achados);
+  });
+  ipcMain.handle('baixarLink', (_e, endereco) => baixar(endereco));
+  ipcMain.handle('adicionar', async (_e, a: Adicao) => adicionar({ ...a, destino: await permitidaComoPasta(a.destino) }, fontes, (c) => shell.trashItem(c)));
+  ipcMain.handle('novaVersao', async (_e, projeto, pedido: PedidoDeVersao) => novaVersao(await permitidaComoPasta(projeto), pedido, fontes, (c) => shell.trashItem(c)));
   ipcMain.handle('lerGuia', async (_e, caminho) => {
     const inteiro = permitidoDoTipo(caminho, 'guia');
     if ((await stat(inteiro)).size > TAMANHO_MAXIMO_DO_GUIA) throw new Error('Guia grande demais.');

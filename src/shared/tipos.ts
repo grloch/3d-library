@@ -20,6 +20,8 @@ export interface Versao {
   caminho: string;
   estado: string;
   resumo: string;
+  /** Modificada a partir de um projeto de outra pessoa. */
+  remix: boolean;
   /** Caminho do modelo que vira a capa e abre primeiro. */
   capa: string | null;
   arquivos: Arquivo[];
@@ -31,10 +33,53 @@ export interface Projeto {
   nome: string;
   descricao: string;
   nota: string;
+  /** Página do projeto original. Vazio se não houver. */
+  link: string;
   /** Existe um projeto.json, mas ele tem um erro. */
   dadosComErro: boolean;
   versoes: Versao[];
 }
+
+export interface EdicaoDeProjeto {
+  nome?: string;
+  descricao?: string;
+  link?: string;
+  versao?: { pasta: string; resumo?: string; estado?: string; remix?: boolean };
+}
+export interface EdicaoDePasta { nome?: string; descricao?: string }
+
+/** Pasta que guarda projetos: a escolhida e as que ficam dentro dela. */
+export interface PastaDaBiblioteca {
+  caminho: string;
+  /** Nome escrito pelo usuário ou, sem ele, o da pasta no disco. */
+  nome: string;
+  descricao: string;
+  /** Zero para a pasta escolhida. */
+  nivel: number;
+}
+
+/** Arquivo, pasta ou zip que o usuário quer adicionar. O caminho fica só no processo principal. */
+export interface Fonte { id: string; nome: string; sugestao: string; tipo: 'arquivo' | 'pasta' | 'zip'; modelos: number; bytes: number; modificado: number }
+export interface Adicao {
+  itens: { id: string; nome: string; descricao: string; link: string }[];
+  destino: string;
+  /** Cria esta pasta dentro do destino. Vazio para usar o próprio destino. */
+  novaPasta: string;
+  mover: boolean;
+}
+/** Arquivos e pastas que juntos viram a próxima versão de um projeto. */
+export interface PedidoDeVersao {
+  fontes: string[];
+  /** O que mudou, em poucas palavras. Vai para o nome da pasta. */
+  nome: string;
+  resumo: string;
+  /** Marca como Atual. A que era a atual vira Antiga. */
+  atual: boolean;
+  mover: boolean;
+  /** O projeto ainda não tem pastas de versão. */
+  semVersoes: boolean;
+}
+export type ResultadoDaAdicao = { id: string; caminho: string } | { id: string; erro: string };
 
 export interface MudancaDeTags { por?: string[]; tirar?: string[] }
 
@@ -50,6 +95,8 @@ export type Importacao = { estado: 'cancelada' } | { estado: 'invalida' } | { es
 
 export interface Biblioteca {
   pastas: PastaEscolhida[];
+  /** As pastas com projetos, cada uma logo depois da que a contém. */
+  arvore: PastaDaBiblioteca[];
   projetos: Projeto[];
 }
 
@@ -74,6 +121,20 @@ export interface Api {
   /** Tira a pasta da lista. Não mexe nos arquivos dela. */
   removerPasta(caminho: string): Promise<void>;
   mudarTags(caminho: string, mudanca: MudancaDeTags): Promise<void>;
+  editarProjeto(caminho: string, edicao: EdicaoDeProjeto): Promise<void>;
+  editarPasta(caminho: string, edicao: EdicaoDePasta): Promise<void>;
+  /** Devolve o caminho novo do projeto. */
+  moverProjeto(caminho: string, destino: string, novaPasta: string): Promise<string>;
+  escolherFontes(tipo: 'arquivos' | 'pastas'): Promise<Fonte[]>;
+  /** Arquivos soltos na janela. */
+  receberFontes(arquivos: File[]): Promise<Fonte[]>;
+  /** Modelos e zips que chegaram na pasta Downloads depois deste momento. */
+  novosDownloads(desde: number): Promise<Fonte[]>;
+  /** Baixa um endereço que aponta direto para um STL, 3MF ou zip. */
+  baixarLink(endereco: string): Promise<Fonte>;
+  adicionar(adicao: Adicao): Promise<ResultadoDaAdicao[]>;
+  /** Devolve o caminho da versão criada. */
+  novaVersao(projeto: string, pedido: PedidoDeVersao): Promise<string>;
   /** Pergunta onde salvar. Devolve falso se o usuário desistir. */
   exportarTags(titulo: string): Promise<boolean>;
   /** Junta as tags de um arquivo exportado às que já existem. */

@@ -1,102 +1,88 @@
-import { type EscolhaDeIdioma, type Ordem, ORDENS, type PastaEscolhida } from '../../../shared/tipos';
-import { type Idioma, NOMES } from '../../../shared/idiomas';
+import { type ReactNode, useState } from 'react';
 import { chaveDeTexto } from '../../../shared/tags';
-import { type Contagem, type Filtros, nomeDoGrupo } from '../filtros';
+import { type Ordem, ORDENS, type PastaDaBiblioteca } from '../../../shared/tipos';
+import { type Contagem, type Filtros, nomeDaPasta } from '../filtros';
 import { useLingua } from '../idioma';
-import { usePedido } from '../recado';
+import { useLembrado } from '../lembrado';
+import { BotaoIcone, Icone } from './Icone';
 
 interface Props {
   filtros: Filtros;
   aoFiltrar: (f: Partial<Filtros>) => void;
   total: number;
-  grupos: Contagem[];
+  /** As pastas do menu, com quantos projetos cada uma tem na busca atual. */
+  pastas: { pasta: PastaDaBiblioteca; quantos: number }[];
   tags: Contagem[];
-  pastas: PastaEscolhida[];
-  aoMudarPastas: () => Promise<void>;
   ordem: Ordem;
   aoMudarOrdem: (o: Ordem) => void;
-  versao: string;
-  escolha: EscolhaDeIdioma;
-  aoMudarIdioma: (i: EscolhaDeIdioma) => void;
+  podeAdicionar: boolean;
+  aoAdicionar: () => void;
+  aoEditarPasta: (p: PastaDaBiblioteca) => void;
+  aoConfigurar: () => void;
+  aoAjudar: () => void;
 }
 
-export function Lateral({ filtros, aoFiltrar, total, grupos, tags, pastas, aoMudarPastas, ordem, aoMudarOrdem, versao, escolha, aoMudarIdioma }: Props) {
-  const { t } = useLingua(), pedir = usePedido();
+/** Parte do menu que abre e fecha, e continua assim da próxima vez. */
+function Secao({ id, titulo, children }: { id: string; titulo: string; children: ReactNode }) {
+  const [aberta, setAberta] = useLembrado(`secao:${id}`, true);
+  return <details className="secao" open={aberta} onToggle={(e) => setAberta(e.currentTarget.open)}><summary>{titulo}</summary>{children}</details>;
+}
+
+export function Lateral({ filtros, aoFiltrar, total, pastas, tags, ordem, aoMudarOrdem, podeAdicionar, aoAdicionar, aoEditarPasta, aoConfigurar, aoAjudar }: Props) {
+  const { t } = useLingua(), [aberto, setAberto] = useLembrado('menu', true), [procura, setProcura] = useState('');
   const marcada = (nome: string): boolean => filtros.tags.some((x) => chaveDeTexto(x) === chaveDeTexto(nome));
+  // As marcadas ficam sempre à vista, para poder desmarcar.
+  const visiveis = tags.filter((x) => marcada(x.nome) || chaveDeTexto(x.nome).includes(chaveDeTexto(procura.trim())));
+  // Com uma pasta só, ela é o mesmo que "Todos".
+  const unica = pastas.filter((p) => p.pasta.nivel === 0).length === 1, menu = unica ? pastas.slice(1) : pastas;
+  if (!aberto) {
+    return (
+      <header className="fechado">
+        <BotaoIcone icone="expandir" titulo={t.abrirMenu} aoClicar={() => setAberto(true)} />
+        {podeAdicionar && <BotaoIcone icone="mais" titulo={t.adicionarModelos} aoClicar={aoAdicionar} />}
+        <BotaoIcone icone="config" titulo={t.configuracoes} aoClicar={aoConfigurar} />
+        <BotaoIcone icone="ajuda" titulo={t.ajuda} aoClicar={aoAjudar} />
+      </header>
+    );
+  }
   return (
     <header>
-      <h1>{t.app}</h1>
+      <div className="topo"><h1>{t.app}</h1><BotaoIcone icone="recolher" titulo={t.fecharMenu} aoClicar={() => setAberto(false)} /></div>
       <input type="search" placeholder={t.buscar} aria-label={t.buscarDica} title={t.buscarDica} value={filtros.busca} onChange={(e) => aoFiltrar({ busca: e.target.value })} />
+      {podeAdicionar && <button type="button" className="forte comIcone" onClick={aoAdicionar}><Icone nome="mais" />{t.adicionarModelos}</button>}
       {total > 0 && (
-        <label className="bloco escolha">
+        <label className="escolha">
           {t.ordenar}
           <select value={ordem} onChange={(e) => aoMudarOrdem(e.target.value as Ordem)}>
             {ORDENS.map((o) => <option key={o} value={o}>{t.ordens[o]}</option>)}
           </select>
         </label>
       )}
-      {grupos.length > 0 && (
-        <nav aria-label={t.grupos}>
-          <button type="button" aria-pressed={filtros.grupo === null} onClick={() => aoFiltrar({ grupo: null })}>{t.todos}<span>{total}</span></button>
-          {grupos.map((g) => <button key={g.nome} type="button" aria-pressed={filtros.grupo === g.nome} onClick={() => aoFiltrar({ grupo: g.nome })}>{nomeDoGrupo(g.nome)}<span>{g.quantos}</span></button>)}
-        </nav>
+      {pastas.length > 0 && (
+        <Secao id="pastas" titulo={t.pastas}>
+          <nav aria-label={t.pastas}>
+            <div><button type="button" aria-pressed={filtros.pasta === null} onClick={() => aoFiltrar({ pasta: null })}>{t.todos}<span>{total}</span></button></div>
+            {menu.map(({ pasta: p, quantos }) => (
+              <div key={p.caminho} style={{ paddingLeft: (p.nivel - (unica ? 1 : 0)) * 14 }}>
+                <button type="button" title={p.descricao || p.caminho} aria-pressed={filtros.pasta === p.caminho} onClick={() => aoFiltrar({ pasta: p.caminho })}>{nomeDaPasta(p)}<span>{quantos}</span></button>
+                <BotaoIcone icone="editar" titulo={t.editarPasta(nomeDaPasta(p))} classe="discreto" aoClicar={() => aoEditarPasta(p)} />
+              </div>
+            ))}
+          </nav>
+        </Secao>
       )}
       {tags.length > 0 && (
-        <div className="bloco" role="group" aria-labelledby="tituloTags">
-          <h2 id="tituloTags">{t.tags}</h2>
+        <Secao id="tags" titulo={t.tags}>
+          <input type="search" placeholder={t.buscarTag} aria-label={t.buscarTag} value={procura} onChange={(e) => setProcura(e.target.value)} />
           <div className="tags">
-            {tags.map((x) => <button key={x.nome} type="button" className="tag" aria-pressed={marcada(x.nome)} onClick={() => aoFiltrar({ tags: marcada(x.nome) ? filtros.tags.filter((y) => chaveDeTexto(y) !== chaveDeTexto(x.nome)) : [...filtros.tags, x.nome] })}>{x.nome}<span>{x.quantos}</span></button>)}
+            {visiveis.map((x) => <button key={x.nome} type="button" className="tag" aria-pressed={marcada(x.nome)} onClick={() => aoFiltrar({ tags: marcada(x.nome) ? filtros.tags.filter((y) => chaveDeTexto(y) !== chaveDeTexto(x.nome)) : [...filtros.tags, x.nome] })}>{x.nome}<span>{x.quantos}</span></button>)}
           </div>
-        </div>
+        </Secao>
       )}
-      {pastas.length > 0 && (
-        <div className="bloco" role="group" aria-labelledby="tituloPastas">
-          <h2 id="tituloPastas">{t.pastas}</h2>
-          <ul>
-            {pastas.map((p) => (
-              <li key={p.caminho} title={p.caminho}>
-                <span>{p.nome}{!p.disponivel && <small className="aviso">{t.pastaIndisponivel}</small>}</span>
-                <button type="button" className="tirar" aria-label={t.removerPasta(p.nome)} title={t.removerPasta(p.nome)} onClick={() => pedir(async () => { await window.api.removerPasta(p.caminho); await aoMudarPastas(); })}>×</button>
-              </li>
-            ))}
-          </ul>
-          <BotaoPastas aoMudar={aoMudarPastas} />
-        </div>
-      )}
-      {pastas.length > 0 && <CopiaDasTags temTags={tags.length > 0} aoMudar={aoMudarPastas} />}
-      <label className="bloco escolha">
-        {t.idioma}
-        <select value={escolha} onChange={(e) => aoMudarIdioma(e.target.value as EscolhaDeIdioma)}>
-          <option value="auto">{t.idiomaDoPc}</option>
-          {(Object.keys(NOMES) as Idioma[]).map((i) => <option key={i} value={i} lang={i}>{NOMES[i]}</option>)}
-        </select>
-      </label>
-      <p className="versao">{t.versao(versao)}</p>
+      <div className="peDoMenu">
+        <button type="button" className="comIcone" onClick={aoConfigurar}><Icone nome="config" />{t.configuracoes}</button>
+        <button type="button" className="comIcone" onClick={aoAjudar}><Icone nome="ajuda" />{t.ajuda}</button>
+      </div>
     </header>
   );
-}
-
-function CopiaDasTags({ temTags, aoMudar }: { temTags: boolean; aoMudar: () => Promise<void> }) {
-  const { t } = useLingua(), pedir = usePedido();
-  const importar = async (): Promise<string | void> => {
-    const r = await window.api.importarTags(t.importarTags);
-    if (r.estado === 'cancelada') return;
-    if (r.estado === 'invalida') return t.tagsInvalidas;
-    await aoMudar();
-    return t.tagsImportadas(r.arquivos);
-  };
-  return (
-    <div className="bloco" role="group" aria-labelledby="tituloCopia">
-      <h2 id="tituloCopia">{t.copiaDasTags}</h2>
-      <div className="acoes">
-        <button type="button" title={t.exportarTags} disabled={!temTags} onClick={() => pedir(async () => { if (await window.api.exportarTags(t.exportarTags)) return t.tagsExportadas; })}>{t.exportar}</button>
-        <button type="button" title={t.importarTags} onClick={() => pedir(importar)}>{t.importar}</button>
-      </div>
-    </div>
-  );
-}
-
-export function BotaoPastas({ aoMudar, forte }: { aoMudar: () => Promise<void>; forte?: boolean }) {
-  const { t } = useLingua(), pedir = usePedido();
-  return <button type="button" className={forte ? 'forte' : ''} onClick={() => pedir(async () => { await window.api.escolherPastas(t.escolherPastas); await aoMudar(); })}>{t.adicionarPastas}</button>;
 }

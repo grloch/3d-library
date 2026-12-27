@@ -1,11 +1,24 @@
 import { chaveDeTexto } from '../../shared/tags';
-import type { Ordem, Projeto, Versao } from '../../shared/tipos';
+import type { Arquivo, Ordem, PastaDaBiblioteca, Projeto, Versao } from '../../shared/tipos';
 
-export interface Filtros { busca: string; grupo: string | null; tags: string[] }
+export interface Filtros {
+  busca: string;
+  /** Caminho da pasta escolhida no menu. Nulo mostra tudo. */
+  pasta: string | null;
+  tags: string[];
+}
 export interface Contagem { nome: string; quantos: number }
 
 const ATUAL = 'atual';
 const comparar = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true });
+
+/** Verdadeiro para a própria pasta e tudo que fica dentro dela. */
+export function dentroDe(pasta: string, caminho: string): boolean {
+  const p = pasta.replaceAll('\\', '/').replace(/\/$/, ''), c = caminho.replaceAll('\\', '/');
+  return c === p || c.startsWith(`${p}/`);
+}
+/** O nome que o usuário escreveu ou, sem ele, o da pasta no disco, mais legível. */
+export const nomeDaPasta = (p: PastaDaBiblioteca): string => (p.nome === p.caminho.split(/[\\/]/).at(-1) ? nomeDoGrupo(p.nome) : p.nome);
 
 export const tagsDaVersao = (v: Versao): string[] => [...new Map(v.arquivos.flatMap((a) => a.tags).map((x) => [chaveDeTexto(x), x])).values()].sort(comparar);
 export const tagsDe = (p: Projeto): string[] => tagsDaVersao({ ...p.versoes[0], arquivos: p.versoes.flatMap((v) => v.arquivos) });
@@ -33,10 +46,10 @@ export function buscar(projetos: Projeto[], busca: string): Projeto[] {
 }
 
 /** Com tags marcadas, sobram só as versões que têm um arquivo com todas elas. */
-export function filtrar(projetos: Projeto[], { busca, grupo, tags }: Filtros): Projeto[] {
+export function filtrar(projetos: Projeto[], { busca, pasta, tags }: Filtros): Projeto[] {
   const chaves = tags.map(chaveDeTexto);
   const comTags = !chaves.length ? projetos : projetos.map((p) => ({ ...p, versoes: p.versoes.filter((v) => v.arquivos.some((a) => { const s = new Set(a.tags.map(chaveDeTexto)); return chaves.every((c) => s.has(c)); })) })).filter((p) => p.versoes.length);
-  return buscar(comTags, busca).filter((p) => grupo === null || p.grupo === grupo);
+  return buscar(comTags, busca).filter((p) => pasta === null || dentroDe(pasta, p.caminho));
 }
 
 /** Por nome, do mais novo para o mais antigo, ou do maior para o menor. Empates ficam por nome. */
@@ -52,5 +65,20 @@ function contar(nomes: string[]): Contagem[] {
   return [...c.values()].sort((a, b) => comparar(a.nome, b.nome));
 }
 export const contarTags = (projetos: Projeto[]): Contagem[] => contar(projetos.flatMap((p) => [...new Map(p.versoes.flatMap(tagsDaVersao).map((x) => [chaveDeTexto(x), x])).values()]));
-export const gruposDe = (projetos: Projeto[]): string[] => [...new Set(projetos.map((p) => p.grupo))].sort(comparar);
+export interface Grupo { pasta: PastaDaBiblioteca; lista: Projeto[] }
+/** Junta os projetos pela primeira pasta dentro da escolhida. Os soltos ficam na própria pasta escolhida. */
+export const agrupar = (projetos: Projeto[], arvore: PastaDaBiblioteca[]): Grupo[] => {
+  const grupos = arvore.filter((p) => p.nivel < 2).map((pasta): Grupo => ({ pasta, lista: [] }));
+  for (const p of projetos) grupos.findLast((g) => dentroDe(g.pasta.caminho, p.caminho))?.lista.push(p);
+  return grupos.filter((g) => g.lista.length);
+};
+
+const MANUAL = /(?:^|\/)[^/]*(?:manual|instru[cç])[^/]*\.pdf$/i;
+/** Com mais de um, o de nome mais curto: manual.pdf antes de manual-folha-A4.pdf. */
+const manualDe = (v: Versao): Arquivo | undefined => v.arquivos.filter((a) => MANUAL.test(a.nome)).sort((a, b) => a.nome.length - b.nome.length)[0];
+/** O da versão pedida ou, sem ele, o da versão mais nova que tiver algum. */
+export function acharManual(p: Projeto, v: Versao): { manual: Arquivo; versao: Versao } | null {
+  const versao = manualDe(v) ? v : emOrdem(p.versoes).findLast(manualDe);
+  return versao ? { manual: manualDe(versao)!, versao } : null;
+}
 export const nomeDoGrupo = (g: string): string => (g && g[0].toUpperCase() + g.slice(1)).replace(/[-_]/g, ' ');

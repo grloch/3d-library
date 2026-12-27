@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest';
-import { buscar, contarTags, emOrdem, filtrar, ordenar } from '../src/renderer/src/filtros';
+import { acharManual, agrupar, buscar, contarTags, dentroDe, emOrdem, filtrar, nomeDaPasta, ordenar } from '../src/renderer/src/filtros';
 import type { Projeto, Versao } from '../src/shared/tipos';
 
 const versao = (pasta: string, estado: string, ...arquivos: [string, string[]][]): Versao => ({
-  pasta, estado, caminho: `/${pasta}`, resumo: '', capa: null,
+  pasta, estado, caminho: `/${pasta}`, resumo: '', remix: false, capa: null,
   arquivos: arquivos.map(([nome, tags]) => ({ nome, tags, caminho: `/${pasta}/${nome}`, bytes: 1, modificado: 1, id: '', tipo: 'modelo' })),
 });
-const projeto = (nome: string, grupo: string, ...versoes: Versao[]): Projeto => ({ nome, grupo, versoes, caminho: `/${nome}`, descricao: '', nota: '', dadosComErro: false });
+const projeto = (nome: string, grupo: string, ...versoes: Versao[]): Projeto => ({ nome, grupo, versoes, caminho: `/${nome}`, descricao: '', nota: '', link: '', dadosComErro: false });
 
 const estante = projeto('Estante', 'vinil', versao('v2', 'Atual', ['led.stl', ['Presente', 'Decoração']]), versao('v10', '', ['a.stl', ['decoracao']]), versao('v1', 'Original', ['b.stl', []]));
 const caveira = projeto('Caveira', 'gamer', versao('', '', ['presente.stl', []]));
@@ -22,10 +22,10 @@ test('busca todas as palavras, sem acento, e # só nas tags', () => {
 });
 
 test('com tags marcadas, sobram as versões com um arquivo que tem todas', () => {
-  const com = (...tags: string[]) => filtrar(todos, { busca: '', grupo: null, tags }).flatMap((p) => p.versoes.map((v) => v.pasta));
+  const com = (...tags: string[]) => filtrar(todos, { busca: '', pasta: null, tags }).flatMap((p) => p.versoes.map((v) => v.pasta));
   expect(com('decoração')).toEqual(['v2', 'v10']);
   expect(com('decoração', 'presente')).toEqual(['v2']);
-  expect(nomes(filtrar(todos, { busca: '', grupo: 'gamer', tags: [] }))).toEqual(['Caveira']);
+  expect(nomes(filtrar(todos, { busca: '', pasta: '/Caveira', tags: [] }))).toEqual(['Caveira']);
 });
 
 test('conta projetos por tag e ordena as versões', () => {
@@ -43,4 +43,19 @@ test('ordena por nome, data e tamanho', () => {
   expect(nomes(ordenar(lista, 'nome'))).toEqual(['Aro', 'peça 2', 'peça 10']);
   expect(nomes(ordenar(lista, 'data'))).toEqual(['peça 2', 'Aro', 'peça 10']);
   expect(nomes(ordenar(lista, 'tamanho'))).toEqual(['Aro', 'peça 10', 'peça 2']);
+});
+
+test('separa por pasta, sem confundir nomes parecidos', () => {
+  expect([dentroDe('C:\\lib\\vinil', 'C:\\lib\\vinil\\a'), dentroDe('/lib/vinil', '/lib/vinil-2'), dentroDe('/lib', '/lib'), dentroDe('C:\\', 'C:\\a')]).toEqual([true, false, true, true]);
+  const pasta = (caminho: string, nivel: number, nome = caminho.split('/').at(-1)!) => ({ caminho, nome, descricao: '', nivel });
+  const arvore = [pasta('/lib', 0), pasta('/lib/vinil', 1, 'Meus discos'), pasta('/lib/vinil/novos', 2), pasta('/lib/casa_nova', 1)];
+  const em = (caminho: string): Projeto => ({ ...estante, caminho });
+  expect(agrupar([em('/lib/vinil/novos/x'), em('/lib/solto'), em('/lib/vinil/y')], arvore).map((g) => [nomeDaPasta(g.pasta), g.lista.map((p) => p.caminho)])).toEqual([['Lib', ['/lib/solto']], ['Meus discos', ['/lib/vinil/novos/x', '/lib/vinil/y']]]);
+  expect(nomeDaPasta(arvore[3])).toBe('Casa nova');
+});
+
+test('acha o manual em uma versão anterior', () => {
+  const p = projeto('P', 'g', versao('v1', 'Original', ['manual/manual.pdf', []]), versao('v2', '', ['manual-do-usuario-A4.pdf', []], ['manual-do-usuario.pdf', []]), versao('v3', '', ['a.stl', []]));
+  expect([p.versoes[2], p.versoes[0]].map((v) => acharManual(p, v)?.manual.caminho)).toEqual(['/v2/manual-do-usuario.pdf', '/v1/manual/manual.pdf']);
+  expect(acharManual(estante, estante.versoes[0])).toBeNull();
 });

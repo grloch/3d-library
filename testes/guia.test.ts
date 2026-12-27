@@ -69,7 +69,7 @@ test('recusa uma cena mal escrita', () => {
 test('acha o guia e a última versão', () => {
   const arquivo = (nome: string): Arquivo => ({ nome, caminho: nome, bytes: 1, modificado: 1, id: '', tipo: 'guia', tags: [] });
   expect(guiaDe(['LEIA.md', 'desmontagem.md', 'docs/Montagem.md'].map(arquivo))?.nome).toBe('docs/Montagem.md');
-  const versao = (pasta: string, estado = ''): Versao => ({ pasta, estado, caminho: pasta, resumo: '', capa: null, arquivos: [] });
+  const versao = (pasta: string, estado = ''): Versao => ({ pasta, estado, caminho: pasta, resumo: '', remix: false, capa: null, arquivos: [] });
   expect(ultimaVersao(['v10-nova', 'v2', 'extras', 'v01-original'].map((x) => versao(x)))?.pasta).toBe('v10-nova');
   expect(ultimaVersao([versao('b'), versao('a'), versao('z', 'Original')])?.pasta).toBe('b');
   expect(ultimaVersao([])).toBeUndefined();
