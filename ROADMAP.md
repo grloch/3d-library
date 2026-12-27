@@ -15,7 +15,7 @@ What works today, what comes next and what to know before changing the code. The
 
 ## Now: confirm 1.0 on Windows
 
-1.0.1 is the first published version: the `v1.0.0` release stopped on a test that failed on Windows. The app opens and shows, tags and watches models on Windows. These still need a check:
+1.0.2 is the first published version: the releases of the two tags before it stopped on a failing test. The app opens and shows, tags and watches models on Windows. These still need a check:
 
 
 - [ ] Folder picker with several folders selected

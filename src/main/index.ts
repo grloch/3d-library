@@ -9,7 +9,7 @@ import type { Biblioteca, MudancaDeTags, Preferencias } from '../shared/tipos';
 import { cuidarDasAtualizacoes } from './atualizacao';
 import { Dados } from './dados';
 import { contem, juntarPastas } from './pastas';
-import { ignorada, tipoDe, varrer } from './varredura';
+import { ignorada, medir, tipoDe, varrer } from './varredura';
 
 const ESQUEMA = 'app';
 const INICIO = `${ESQUEMA}://library/index.html`;
@@ -98,8 +98,8 @@ function registrarPedidos(): void {
   });
   ipcMain.handle('removerPasta', (_e, caminho) => mudarPastas(dados.pastas.filter((p) => p !== caminho)));
   ipcMain.handle('mudarTags', async (_e, caminho, mudanca: MudancaDeTags) => {
-    const inteiro = permitidoDoTipo(caminho, 'modelo'), { size, mtimeMs } = await stat(inteiro);
-    await dados.mudarTags({ caminho: inteiro, bytes: size, modificado: mtimeMs }, mudanca);
+    const inteiro = permitidoDoTipo(caminho, 'modelo');
+    await dados.mudarTags({ caminho: inteiro, ...(await medir(inteiro)) }, mudanca);
   });
   ipcMain.handle('lerModelo', (_e, caminho) => readFile(permitidoDoTipo(caminho, 'modelo')));
   ipcMain.handle('lerCapa', async (_e, caminho) => readFile(await arquivoDaCapa(caminho)).catch(() => null));

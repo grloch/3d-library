@@ -1,6 +1,6 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import type { Projeto, TipoArquivo, Versao } from '../shared/tipos';
+import type { Arquivo, Projeto, TipoArquivo, Versao } from '../shared/tipos';
 
 /** Pastas que nunca são lidas. As ocultas (começam com ponto ou cifrão) também ficam de fora. */
 export const IGNORAR: ReadonlySet<string> = new Set(['node_modules', 'temp', 'tmp', 'system volume information']);
@@ -30,6 +30,12 @@ export async function emLotes<T, R>(itens: readonly T[], fazer: (item: T) => Pro
   return saida;
 }
 
+/** O que distingue um arquivo sem ler o conteúdo. Dois arquivos podem ter o mesmo tamanho e a mesma data. */
+export async function medir(caminho: string): Promise<Pick<Arquivo, 'bytes' | 'modificado' | 'id'>> {
+  const s = await stat(caminho, { bigint: true });
+  return { bytes: Number(s.size), modificado: Number(s.mtimeNs) / 1e6, id: String(s.ino) };
+}
+
 async function lerPasta(caminho: string, nivel = 0): Promise<Pasta> {
   // Uma pasta sem permissão conta como vazia e não derruba as outras.
   const itens = await readdir(caminho, { withFileTypes: true }).catch(() => []);
@@ -43,8 +49,8 @@ const todos = (p: Pasta, antes = ''): Achado[] => [...diretos(p).map((a) => ({ .
 
 async function montarVersao(pasta: string, caminho: string, achados: Achado[], dados: DadosProjeto): Promise<Versao> {
   const arquivos = (await emLotes(achados, async ({ caminho: c, relativo }) => {
-    const s = await stat(c).catch(() => null);
-    return s && { nome: relativo, caminho: c, bytes: s.size, modificado: s.mtimeMs, tipo: tipoDe(c), tags: [] };
+    const m = await medir(c).catch(() => null);
+    return m && { nome: relativo, caminho: c, ...m, tipo: tipoDe(c), tags: [] };
   })).filter((a) => a !== null);
   const modelos = arquivos.filter((a) => a.tipo === 'modelo'), info = dados.versoes?.[pasta];
   return { pasta, caminho, arquivos, estado: texto(info?.estado), resumo: texto(info?.resumo), capa: (modelos.find((a) => STL.test(a.nome)) ?? modelos[0])?.caminho ?? null };

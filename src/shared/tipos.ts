@@ -8,6 +8,8 @@ export interface Arquivo {
   caminho: string;
   bytes: number;
   modificado: number;
+  /** Identidade do arquivo no disco: não muda quando ele é renomeado. */
+  id: string;
   tipo: TipoArquivo;
   tags: string[];
 }

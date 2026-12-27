@@ -132,13 +132,13 @@ To add a language, copy `src/shared/idiomas/en.ts`, translate it and register it
 
 ### Publish a new version
 
-1. Change `version` in `package.json`, for example to `1.0.2`.
+1. Change `version` in `package.json`, for example to `1.0.3`.
 2. Commit, then create and push the tag:
 
 ```powershell
-git commit -am "Version 1.0.2"
-git tag v1.0.2
-git push origin main v1.0.2
+git commit -am "Version 1.0.3"
+git tag v1.0.3
+git push origin main v1.0.3
 ```
 
 GitHub Actions builds the installers and publishes the release. Installed copies pick it up by themselves.

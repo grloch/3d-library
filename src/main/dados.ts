@@ -11,7 +11,7 @@ import { emLotes } from './varredura';
 const TRECHO = 64 * 1024;
 
 interface Configuracao { pastas: string[]; idioma: EscolhaDeIdioma }
-type Lugar = Pick<Arquivo, 'caminho' | 'bytes' | 'modificado'>;
+type Lugar = Pick<Arquivo, 'caminho' | 'bytes' | 'modificado' | 'id'>;
 
 /** Tags de um conteúdo e os lugares onde ele foi visto. Cópias idênticas dividem a mesma etiqueta. */
 interface Etiqueta {
@@ -43,7 +43,7 @@ function lerEtiquetas(lido: unknown): Etiqueta[] {
   if (!ehObjeto(lido)) return [];
   if (!Array.isArray(lido.etiquetas)) {
     return Object.entries(lido).flatMap(([rapida, e]) => (ehObjeto(e) && typeof e.caminho === 'string'
-      ? [{ tags: textos(e.tags), rapida, bytes: null, completa: null, lugares: [{ caminho: e.caminho, bytes: -1, modificado: -1 }] }] : []));
+      ? [{ tags: textos(e.tags), rapida, bytes: null, completa: null, lugares: [{ caminho: e.caminho, bytes: -1, modificado: -1, id: '' }] }] : []));
   }
   return lido.etiquetas.flatMap((e: unknown) => (ehObjeto(e) && typeof e.rapida === 'string' ? [{
     tags: textos(e.tags),
@@ -54,7 +54,7 @@ function lerEtiquetas(lido: unknown): Etiqueta[] {
   }] : []));
 }
 
-const lugarDe = ({ caminho, bytes, modificado }: Lugar): Lugar => ({ caminho, bytes, modificado });
+const lugarDe = ({ caminho, bytes, modificado, id }: Lugar): Lugar => ({ caminho, bytes, modificado, id });
 const tirarLugar = (e: Etiqueta, caminho: string): void => { e.lugares = e.lugares.filter((l) => l.caminho !== caminho); };
 const porLugar = (e: Etiqueta, a: Lugar): void => { tirarLugar(e, a.caminho); e.lugares.push(lugarDe(a)); };
 
@@ -117,7 +117,7 @@ export class Dados {
 
     const procurar = async (a: Arquivo): Promise<void> => {
       const c = conhecidas.get(a.caminho);
-      if (c && c.l.bytes === a.bytes && c.l.modificado === a.modificado) { achadas.set(a, c.e); return; }
+      if (c && c.l.bytes === a.bytes && c.l.modificado === a.modificado && c.l.id === a.id) { achadas.set(a, c.e); return; }
       try {
         const e = await this.porConteudo(a);
         if (e) achadas.set(a, e);
@@ -172,7 +172,7 @@ export class Dados {
   }
 
   private async impressao(a: Lugar, inteira: boolean): Promise<string> {
-    const chave = `${inteira}|${a.caminho}|${a.bytes}|${a.modificado}`, pronta = this.impressoes.get(chave);
+    const chave = `${inteira}|${a.caminho}|${a.bytes}|${a.modificado}|${a.id}`, pronta = this.impressoes.get(chave);
     if (pronta) return pronta;
     const soma = createHash('sha1');
     if (inteira) for await (const parte of createReadStream(a.caminho)) soma.update(parte as Buffer);

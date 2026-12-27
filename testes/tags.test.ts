@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { copyFile, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, readFile, rename, rm, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { Dados } from '../src/main/dados';
@@ -60,8 +60,9 @@ test('um arquivo novo no lugar do antigo não herda nem apaga as tags dele', asy
   expect(await b.listar()).toEqual({ 'a.stl': ['y'], 'b.stl': ['x'] });
 });
 
-test('dois arquivos que trocam de nome levam as suas tags', async () => {
+test('dois arquivos que trocam de nome levam as suas tags, mesmo com tamanho e data iguais', async () => {
   const b = await preparar({ 'a.stl': 'conteudo a', 'b.stl': 'conteudo b' });
+  for (const nome of ['a.stl', 'b.stl']) await utimes(b.em(nome), 1_700_000_000, 1_700_000_000);
   await b.mudar('a.stl', ['a']);
   await b.mudar('b.stl', ['b']);
   await rename(b.em('a.stl'), b.em('t'));

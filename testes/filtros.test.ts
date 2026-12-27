@@ -4,7 +4,7 @@ import type { Projeto, Versao } from '../src/shared/tipos';
 
 const versao = (pasta: string, estado: string, ...arquivos: [string, string[]][]): Versao => ({
   pasta, estado, caminho: `/${pasta}`, resumo: '', capa: null,
-  arquivos: arquivos.map(([nome, tags]) => ({ nome, tags, caminho: `/${pasta}/${nome}`, bytes: 1, modificado: 1, tipo: 'modelo' })),
+  arquivos: arquivos.map(([nome, tags]) => ({ nome, tags, caminho: `/${pasta}/${nome}`, bytes: 1, modificado: 1, id: '', tipo: 'modelo' })),
 });
 const projeto = (nome: string, grupo: string, ...versoes: Versao[]): Projeto => ({ nome, grupo, versoes, caminho: `/${nome}`, descricao: '', nota: '', dadosComErro: false });
 
