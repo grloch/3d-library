@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { alternar, mudarDeLugar } from '../src/renderer/src/fila';
-import { acharManual, agrupar, buscar, contarTags, dentroDe, emOrdem, filtrar, nomeDaPasta, ordenar } from '../src/renderer/src/filtros';
+import { SEM_FILTROS_DE_PALETAS, filtrarPaletas, acharManual, agrupar, buscar, contarTags, dentroDe, emOrdem, filtrar, nomeDaPasta, type OndeBuscar, ordenar } from '../src/renderer/src/filtros';
 import type { Projeto, Versao } from '../src/shared/tipos';
 
 const versao = (pasta: string, estado: string, ...arquivos: [string, string[]][]): Versao => ({
@@ -65,4 +65,16 @@ test('muda a ordem da fila de impressão', () => {
   const f = ['a', 'b', 'c'];
   expect([mudarDeLugar(f, 'c', 0), mudarDeLugar(f, 'a', 3), mudarDeLugar(f, 'b', 1), mudarDeLugar(f, 'b', 2), mudarDeLugar(f, 'x', 1), mudarDeLugar([], 'x', 0)].map((x) => x.join(''))).toEqual(['cab', 'bca', 'abc', 'abc', 'axbc', 'x']);
   expect([alternar(f, 'b'), alternar(f, 'd')]).toEqual([['a', 'c'], ['a', 'b', 'c', 'd']]);
+});
+
+test('filtra as paletas por marca, linha e busca', () => {
+  const p = (id: string, marca: string, linha: string, ...cores: string[]) => ({ id, marca, material: linha.split(' ')[0], linha, cores: cores.map((nome) => ({ nome, sku: `s${nome}`, cor: '#000000', efeito: 'normal' as const, falta: true })) });
+  const todas = [p('1', 'Bambu Lab', 'PLA Basic', 'Black', 'Gray'), p('2', 'Bambu Lab', 'PETG', 'Blue'), p('3', 'eSUN', 'PLA', 'Black')];
+  const ids = (f: object): string => filtrarPaletas(todas, { ...SEM_FILTROS_DE_PALETAS, ...f }).map((x) => x.id).join('');
+  expect([ids({}), ids({ marca: 'bambu lab' }), ids({ linha: '2' }), ids({ busca: 'black' }), ids({ busca: 'bambu black' }), ids({ busca: 'sgray' }), ids({ busca: 'pla', marca: 'eSUN' }), ids({ busca: 'x' }), ids({ material: 'pla' }), ids({ material: 'PLA', marca: 'eSUN' })]).toEqual(['123', '12', '2', '13', '1', '1', '3', '', '13', '3']);
+  const silk = { ...todas[2], cores: [{ ...todas[2].cores[0], efeito: 'pedra' as const }] };
+  const onde = (busca: string, ...onde: OndeBuscar[]): number => filtrarPaletas([silk], { ...SEM_FILTROS_DE_PALETAS, busca, ...(onde.length && { onde }) }).length;
+  expect([onde('pedra'), onde('STONE'), onde('esun piedra'), onde('pedra', 'marca', 'linha', 'cor'), onde('esun', 'cor'), onde('black', 'cor'), onde('silk')]).toEqual([1, 1, 1, 0, 0, 1, 0]);
+  // A cor que não foi achada sai da falta, mas continua no lugar.
+  expect(filtrarPaletas(todas, { ...SEM_FILTROS_DE_PALETAS, busca: 'gray', falta: true })[0].cores.map((c) => [c.nome, c.falta])).toEqual([['Black', false], ['Gray', true]]);
 });

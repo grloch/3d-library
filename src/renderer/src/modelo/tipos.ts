@@ -15,7 +15,25 @@ export interface Peca {
   pecas: number;
   /** Primeiro vértice e quantidade de cada corpo solto, na ordem do arquivo. Vazio se houver corpos demais. */
   corpos: [number, number][];
+  /** Mesas de impressão, quando o desenho é o das mesas de um 3MF. */
+  mesas: Mesa[];
 }
 
-export interface Pedido { id: number; nome: string; bytes: Uint8Array<ArrayBuffer>; separar: boolean }
+/** Uma mesa de impressão com as peças em cima. Os pares são o primeiro vértice e a quantidade. */
+export interface Mesa {
+  arquivo: string;
+  /** Nome dado no fatiador. Quase sempre vazio. */
+  nome: string;
+  pecas: string[];
+  lados: [number, number];
+  centro: Vetor;
+  raio: number;
+  modelo: [number, number];
+  chao: [number, number];
+  linhas: [number, number];
+}
+
+/** `peca` procura as peças soltas, `capa` não, e `mesas` junta as mesas de todos os arquivos. */
+export type Modo = 'peca' | 'capa' | 'mesas';
+export interface Pedido { id: number; modo: Modo; arquivos: { nome: string; bytes: Uint8Array<ArrayBuffer> }[] }
 export type Resposta = { id: number; peca: Peca } | { id: number; erro: string };

@@ -1,3 +1,4 @@
+import type { Paleta, PedidoDeAmostra, ResultadoDaAmostra } from './amostra';
 import type { Idioma } from './idiomas';
 import type { Marca } from './marcas';
 
@@ -112,6 +113,11 @@ export interface Preferencias {
   ordem: Ordem;
   /** Nulo até o usuário mudar as que vêm com o programa. */
   marcas: Marca[] | null;
+  /** Os fabricantes de filamento que o usuário criou. */
+  fabricantes: string[];
+  /** E os materiais. */
+  materiais: string[];
+  paletas: Paleta[];
   /** Idiomas do computador, em ordem de preferência. */
   idiomasDoSistema: string[];
   versao: string;
@@ -126,6 +132,8 @@ export interface Api {
   preferencias(): Promise<Preferencias>;
   mudarIdioma(idioma: EscolhaDeIdioma): Promise<void>;
   mudarOrdem(ordem: Ordem): Promise<void>;
+  mudarFabricantes(nomes: string[]): Promise<void>;
+  mudarMateriais(nomes: string[]): Promise<void>;
   mudarMarcas(marcas: Marca[]): Promise<void>;
   listar(): Promise<Biblioteca>;
   mudarFila(fila: string[]): Promise<void>;
@@ -152,6 +160,9 @@ export interface Api {
   exportarTags(titulo: string): Promise<boolean>;
   /** Junta as tags de um arquivo exportado às que já existem. */
   importarTags(titulo: string): Promise<Importacao>;
+  mudarPaletas(paletas: Paleta[]): Promise<void>;
+  /** Preenche o molde das amostras de filamento, guarda nos dados do programa e abre no fatiador. Nunca imprime. */
+  abrirAmostra(pedidos: PedidoDeAmostra[]): Promise<ResultadoDaAmostra>;
   lerModelo(caminho: string): Promise<Uint8Array<ArrayBuffer>>;
   lerCapa(caminho: string): Promise<Uint8Array<ArrayBuffer> | null>;
   gravarCapa(caminho: string, png: Uint8Array): Promise<void>;

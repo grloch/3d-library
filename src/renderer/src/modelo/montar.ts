@@ -49,7 +49,7 @@ export function montar(v: Triangulos, separar = true): Peca {
     normais[3 * i] = x / l; normais[3 * i + 1] = y / l; normais[3 * i + 2] = z / l;
   }
   const { tris, ...explosao } = separar ? explodir(pos, fn, ar, f, ids.size, medidas) : inteira(pos, medidas);
-  const peca: Peca = { medidas, vertices: n, posicoes: pos, normais, ...explosao, corpos: [] };
+  const peca: Peca = { medidas, vertices: n, posicoes: pos, normais, ...explosao, corpos: [], mesas: [] };
   return tris.length <= CORPOS_MAXIMOS ? juntarCorpos(peca, tris) : peca;
 }
 

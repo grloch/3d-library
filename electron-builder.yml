@@ -2,6 +2,7 @@ appId: com.grloch.library3d
 productName: 3D Library
 files:
   - out/**
+  - modelos/**
   - package.json
 # Where the app looks for new versions. The repository must be public.
 publish:

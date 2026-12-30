@@ -3,12 +3,15 @@ import { type FSWatcher, watch } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { app, BrowserWindow, clipboard, dialog, ipcMain, net, protocol, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, net, protocol, shell } from 'electron';
+import { limparFabricantes, limparMateriais, limparPaletas, limparPedido, MESAS_NO_FATIADOR, pedidoCompleto, type ResultadoDaAmostra } from '../shared/amostra';
 import { ehIdioma } from '../shared/idiomas';
 import { limparMarcas } from '../shared/marcas';
 import { type Adicao, type Biblioteca, type EdicaoDePasta, type EdicaoDeProjeto, type Fonte, ehOrdem, type Importacao, type MudancaDeTags, type PedidoDeVersao, type Preferencias, type TipoArquivo } from '../shared/tipos';
+import { contarMesas, gerarAmostra, guardarAmostra } from './amostra';
 import { cuidarDasAtualizacoes } from './atualizacao';
 import { Dados } from './dados';
+import { abrirFonte, type Fonte as FonteDeLetras } from './letras';
 import { contem, juntarPastas } from './pastas';
 import { adicionar, analisarFonte, editarPasta, editarProjeto, type FonteLocal, moverProjeto, novaVersao } from './organizar';
 import { ignorada, lerBiblioteca, medir, tipoDe } from './varredura';
@@ -95,6 +98,25 @@ async function baixar(endereco: unknown): Promise<Fonte> {
   return f;
 }
 
+const MODELOS = join(app.getAppPath(), 'modelos');
+/** A do molde vem com o Windows. Nos outros sistemas, vale a que vai com o programa. */
+async function fonteDasAmostras(): Promise<FonteDeLetras> {
+  const doWindows = process.env.WINDIR && await readFile(join(process.env.WINDIR, 'Fonts', 'seguisb.ttf')).catch(() => null);
+  return doWindows ? abrirFonte('Segoe UI Semibold', doWindows) : abrirFonte('Open Sans SemiBold', await readFile(join(MODELOS, 'open-sans-latin-600-normal.woff')));
+}
+
+async function abrirAmostra(recebido: unknown): Promise<ResultadoDaAmostra> {
+  const pedidos = (Array.isArray(recebido) ? recebido : []).map(limparPedido);
+  if (!pedidos.length || !pedidos.every(pedidoCompleto)) throw new Error('Faltam dados da amostra.');
+  if (contarMesas(pedidos) > MESAS_NO_FATIADOR) return { estado: 'mesas' };
+  const fonte = await fonteDasAmostras(), faltam = fonte.falta(pedidos.flatMap((p) => [p.marca, p.linha, ...p.cores.flatMap((c) => [c.nome, c.sku])]).join(''));
+  if (faltam.length) return { estado: 'letras', faltam: faltam.join(' ') };
+  const pronta = gerarAmostra(await readFile(join(MODELOS, 'amostra-filamento.3mf')), fonte, ...pedidos);
+  const pasta = join(app.getPath('userData'), 'amostras'), nome = await guardarAmostra(pasta, pronta);
+  await abrir(join(pasta, nome));
+  return { estado: 'aberta', nome };
+}
+
 async function abrir(inteiro: string): Promise<void> {
   const erro = await shell.openPath(inteiro);
   if (erro) throw new Error(erro);
@@ -136,9 +158,11 @@ async function mudarPastas(pastas: string[]): Promise<void> {
 }
 
 function registrarPedidos(): void {
-  ipcMain.handle('preferencias', (): Preferencias => ({ idioma: dados.idioma, ordem: dados.ordem, marcas: dados.marcas, idiomasDoSistema: app.getPreferredSystemLanguages(), versao: app.getVersion() }));
+  ipcMain.handle('preferencias', (): Preferencias => ({ idioma: dados.idioma, ordem: dados.ordem, marcas: dados.marcas, paletas: dados.paletas, fabricantes: dados.fabricantes, materiais: dados.materiais, idiomasDoSistema: app.getPreferredSystemLanguages(), versao: app.getVersion() }));
   ipcMain.handle('mudarIdioma', (_e, idioma) => dados.mudar({ idioma: ehIdioma(idioma) ? idioma : 'auto' }));
   ipcMain.handle('mudarOrdem', (_e, ordem) => dados.mudar({ ordem: ehOrdem(ordem) ? ordem : 'nome' }));
+  ipcMain.handle('mudarMateriais', (_e, nomes) => dados.mudar({ materiais: limparMateriais(nomes) }));
+  ipcMain.handle('mudarFabricantes', (_e, nomes) => dados.mudar({ fabricantes: limparFabricantes(nomes) }));
   ipcMain.handle('mudarMarcas', (_e, marcas) => dados.mudar({ marcas: limparMarcas(marcas) }));
   ipcMain.handle('listar', listar);
   ipcMain.handle('mudarFila', (_e, fila: unknown) => dados.mudar({ fila: Array.isArray(fila) ? [...new Set(fila.filter((x) => typeof x === 'string'))] : [] }));
@@ -166,6 +190,8 @@ function registrarPedidos(): void {
     const arquivos = await dados.importar(await readFile(filePaths[0], 'utf8'));
     return arquivos === null ? { estado: 'invalida' } : { estado: 'pronta', arquivos };
   });
+  ipcMain.handle('mudarPaletas', (_e, paletas) => dados.mudar({ paletas: limparPaletas(paletas) }));
+  ipcMain.handle('abrirAmostra', (_e, pedidos) => abrirAmostra(pedidos));
   ipcMain.handle('lerModelo', (_e, caminho) => readFile(permitidoDoTipo(caminho, 'modelo')));
   ipcMain.handle('lerCapa', async (_e, caminho) => readFile(await arquivoDaCapa(caminho)).catch(() => null));
   ipcMain.handle('gravarCapa', async (_e, caminho, png: Uint8Array) => {
@@ -228,9 +254,13 @@ function registrarPedidos(): void {
   ipcMain.handle('copiarCaminho', (_e, caminho) => clipboard.writeText(permitido(caminho)));
 }
 
+/** Os botões de minimizar e fechar, por cima do cabeçalho do programa. As cores são as de `estilo.css`. */
+const botoesDaJanela = () => ({ height: 40, ...(nativeTheme.shouldUseDarkColors ? { color: '#161a19', symbolColor: '#e9edea' } : { color: '#f1f2f0', symbolColor: '#1d2321' }) });
+
 function abrirJanela(): void {
   janela = new BrowserWindow({
     width: 1360, height: 900, minWidth: 420, minHeight: 480, autoHideMenuBar: true, show: false,
+    titleBarStyle: 'hidden', titleBarOverlay: botoesDaJanela(), backgroundColor: botoesDaJanela().color,
     webPreferences: { preload: join(import.meta.dirname, '../preload/index.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   janela.once('ready-to-show', () => janela?.show());
@@ -261,6 +291,8 @@ else {
     registrarPedidos();
     cuidarDasAtualizacoes((a) => janela?.webContents.send('atualizou', a));
     abrirJanela();
+    // No Mac, o sistema cuida das cores.
+    if (process.platform !== 'darwin') nativeTheme.on('updated', () => janela?.setTitleBarOverlay(botoesDaJanela()));
     vigiar();
   });
 }

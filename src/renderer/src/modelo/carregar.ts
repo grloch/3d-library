@@ -1,14 +1,14 @@
-import type { Pedido, Peca, Resposta } from './tipos';
+import type { Modo, Pedido, Peca, Resposta } from './tipos';
 
 /** Modelos guardados na memória para trocar de versão sem esperar. */
 const GUARDADOS = 4;
 
-type Leitor = (caminho: string) => Promise<Peca>;
+type Leitor = (modo: Modo, caminhos: readonly string[]) => Promise<Peca>;
 
 const prontos = new Map<string, Promise<Peca>>();
 
 /** Lê modelos em um trabalhador próprio, criado no primeiro pedido. */
-function criarLeitor(separar: boolean): Leitor {
+function criarLeitor(): Leitor {
   const esperando = new Map<number, { ok: (p: Peca) => void; falhou: (e: Error) => void }>();
   let trabalhador: Worker | undefined, proximo = 0;
 
@@ -30,22 +30,21 @@ function criarLeitor(separar: boolean): Leitor {
     return trabalhador;
   };
 
-  return async (caminho) => {
-    const bytes = await window.api.lerModelo(caminho);
+  return async (modo, caminhos) => {
+    const arquivos = await Promise.all(caminhos.map(async (nome) => ({ nome, bytes: await window.api.lerModelo(nome) })));
     return new Promise((ok, falhou) => {
-      const pedido: Pedido = { id: proximo++, nome: caminho, bytes, separar };
+      const pedido: Pedido = { id: proximo++, modo, arquivos };
       esperando.set(pedido.id, { ok, falhou });
-      obterTrabalhador().postMessage(pedido, [bytes.buffer]);
+      obterTrabalhador().postMessage(pedido, arquivos.map((a) => a.bytes.buffer));
     });
   };
 }
 
 // Cada um tem o seu trabalhador: as capas na fila não atrasam o modelo que o usuário abriu.
-const ler = criarLeitor(true), lerParaCapa = criarLeitor(false);
+const ler = criarLeitor(), lerParaCapa = criarLeitor();
 
-/** A data entra na chave: se o arquivo mudar, ele é lido de novo. */
-export function carregar(caminho: string, modificado: number): Promise<Peca> {
-  const chave = `${caminho}|${modificado}`, promessa = prontos.get(chave) ?? ler(caminho);
+function guardar(chave: string, pedir: () => Promise<Peca>): Promise<Peca> {
+  const promessa = prontos.get(chave) ?? pedir();
   prontos.delete(chave);
   prontos.set(chave, promessa);
   promessa.catch(() => prontos.delete(chave));
@@ -53,5 +52,10 @@ export function carregar(caminho: string, modificado: number): Promise<Peca> {
   return promessa;
 }
 
+/** A data entra na chave: se o arquivo mudar, ele é lido de novo. */
+export const carregar = (caminho: string, modificado: number): Promise<Peca> => guardar(`${caminho}|${modificado}`, () => ler('peca', [caminho]));
+/** `chave` identifica os arquivos e as datas deles. */
+export const carregarMesas = (caminhos: readonly string[], chave: string): Promise<Peca> => guardar(`mesas|${chave}`, () => ler('mesas', caminhos));
+
 /** Não procura peças soltas nem ocupa o lugar dos modelos guardados. */
-export const carregarParaCapa = (caminho: string, modificado: number): Promise<Peca> => prontos.get(`${caminho}|${modificado}`) ?? lerParaCapa(caminho);
+export const carregarParaCapa = (caminho: string, modificado: number): Promise<Peca> => prontos.get(`${caminho}|${modificado}`) ?? lerParaCapa('capa', [caminho]);

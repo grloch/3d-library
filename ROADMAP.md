@@ -37,6 +37,14 @@ What works today, what comes next and what to know before changing the code. The
 - [x] Button to clear the filters, and a spinner while a tag is saved
 - [x] Look for updates when going back to the window, and a button for it in Settings
 
+## Done (after 1.2)
+
+- [x] Print plates: the parts of a 3MF on the bed, all plates or one at a time
+- [x] Palettes: the colors of each filament brand and line, printed as a fan of samples
+- [x] Colors out of stock, listed by brand and line
+- [x] Material, print settings and notes for each palette
+- [x] App title in the window bar, and a menu in layers: Models, Palettes and Settings
+
 ## Now: confirm 1.0 on Windows
 
 1.0.2 is the first published version: the releases of the two tags before it stopped on a failing test. The app opens and shows, tags and watches models on Windows. These still need a check:
@@ -110,6 +118,10 @@ What works today, what comes next and what to know before changing the code. The
 | Reading STL and 3MF | `src/renderer/src/modelo/ler.ts` |
 | Preparing a model to be drawn | `src/renderer/src/modelo/montar.ts` |
 | Exploded view | `src/renderer/src/modelo/explodir.ts` |
+| Print plates of a 3MF | `src/renderer/src/modelo/mesas.ts` |
+| Filament samples: filling the mold | `src/main/amostra.ts` |
+| Texts turned into 3D letters | `src/main/letras.ts` |
+| The mold itself, and how to update it | `modelos/` |
 | Drawing (plain WebGL, no 3D library) | `src/renderer/src/modelo/visor.ts` |
 | Assembly guides and their steps | `src/renderer/src/guia/` |
 | Search and filters | `src/renderer/src/filtros.ts` |

@@ -1,3 +1,7 @@
+import { type CorDoFilamento, linhaCompleta, type Paleta } from '../../shared/amostra';
+import { en } from '../../shared/idiomas/en';
+import { es } from '../../shared/idiomas/es';
+import { pt } from '../../shared/idiomas/pt';
 import { chaveDeTexto } from '../../shared/tags';
 import type { Arquivo, Ordem, PastaDaBiblioteca, Projeto, Versao } from '../../shared/tipos';
 
@@ -82,3 +86,39 @@ export function acharManual(p: Projeto, v: Versao): { manual: Arquivo; versao: V
   return versao ? { manual: manualDe(versao)!, versao } : null;
 }
 export const nomeDoGrupo = (g: string): string => (g && g[0].toUpperCase() + g.slice(1)).replace(/[-_]/g, ' ');
+
+/** Onde a busca das paletas procura. `cor` é o nome e o SKU. */
+export const ONDE_BUSCAR = ['marca', 'material', 'linha', 'cor', 'acabamento'] as const;
+export type OndeBuscar = (typeof ONDE_BUSCAR)[number];
+export interface FiltrosDePaletas {
+  busca: string;
+  onde: readonly OndeBuscar[];
+  /** Mostra a lista das cores que acabaram no lugar das paletas. */
+  falta: boolean;
+  marca: string | null;
+  material: string | null;
+  /** O id da paleta. */
+  linha: string | null;
+}
+export const SEM_FILTROS_DE_PALETAS: FiltrosDePaletas = { busca: '', onde: ONDE_BUSCAR, falta: false, marca: null, material: null, linha: null };
+export const mesmoNome = (a: string, b: string): boolean => chaveDeTexto(a) === chaveDeTexto(b);
+
+/** O nome da paleta na tela. */
+export const nomeDaPaleta = (p: Paleta): string => [p.marca.trim(), linhaCompleta(p).trim()].filter(Boolean).join(' ');
+
+/** Diz se a cor ou, sem ela, só a paleta tem todas as palavras da busca. O acabamento vale em qualquer idioma. */
+export function buscaDePaletas({ busca, onde }: Pick<FiltrosDePaletas, 'busca' | 'onde'>): (p: Paleta, c?: CorDoFilamento) => boolean {
+  const termos = chaveDeTexto(busca).split(/\s+/).filter(Boolean), em = (o: OndeBuscar): boolean => onde.includes(o);
+  return (p, c) => {
+    const texto = chaveDeTexto([em('marca') && p.marca, em('material') && p.material, em('linha') && p.linha, em('cor') && c && `${c.nome}\n${c.sku}`, em('acabamento') && c && [pt, en, es].map((i) => i.efeitos[c.efeito]).join('\n')].filter(Boolean).join('\n'));
+    return termos.every((x) => texto.includes(x));
+  };
+}
+
+/** As paletas escolhidas no menu que têm a busca no nome ou em alguma cor. */
+export function filtrarPaletas(paletas: readonly Paleta[], filtros: FiltrosDePaletas): Paleta[] {
+  const { falta, marca, material, linha } = filtros, tem = buscaDePaletas(filtros);
+  const escolhidas = paletas.filter((p) => (linha !== null ? p.id === linha : marca === null || mesmoNome(p.marca, marca)) && (material === null || mesmoNome(p.material, material)));
+  // Na lista do que falta, a busca vale para cada cor. As outras ficam para não mudar a posição.
+  return falta ? escolhidas.map((p) => ({ ...p, cores: p.cores.map((c) => (tem(p, c) ? c : { ...c, falta: false })) })) : escolhidas.filter((p) => tem(p) || p.cores.some((c) => tem(p, c)));
+}

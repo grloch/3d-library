@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ehDaMontagem, ehLink } from '../../../shared/nomes';
+import { ehDaMontagem, ehLink, ehMontado } from '../../../shared/nomes';
 import type { EdicaoDeProjeto, PastaDaBiblioteca, Projeto } from '../../../shared/tipos';
 import { acharManual, emOrdem, nomeCurto } from '../filtros';
 import { type Cena, guiaDe, montadoDe } from '../guia/guia';
 import { useLingua } from '../idioma';
-import { carregar } from '../modelo/carregar';
+import { carregar, carregarMesas } from '../modelo/carregar';
 import type { Peca } from '../modelo/tipos';
 import { usePedido } from '../recado';
 import { JanelaMover } from './Destino';
@@ -43,7 +43,11 @@ export function Janela3d({ projeto, versao, comGuia, tags, arvore, fila, aoAlter
   const [guiaAberto, setGuiaAberto] = useState<string | null>(() => (comGuia && v ? guiaDe(v.arquivos)?.caminho ?? null : null)), [cena, setCena] = useState<Cena | null>(null);
   const guia = v?.arquivos.find((a) => a.caminho === guiaAberto), montagem = v && guiaDe(v.arquivos);
   const arquivo = (guia && guia === montagem ? montadoDe(modelos) : undefined) ?? modelos.find((a) => a.caminho === escolhido) ?? modelos.find((a) => a.caminho === v?.capa);
+  // O fatiador guarda as mesas no 3MF. Os STL não dizem onde cada peça fica.
+  const deImprimir = modelos.filter((a) => /\.3mf$/i.test(a.nome) && !ehDaMontagem(a.nome) && !ehMontado(a.nome));
+  const [emMesas, setEmMesas] = useState(false), comMesas = emMesas && !guia && deImprimir.length > 0;
   const caminho = arquivo?.caminho ?? '', modificado = arquivo?.modificado ?? 0;
+  const chave = comMesas ? JSON.stringify(deImprimir.map((a) => [a.caminho, a.modificado])) : caminho;
 
   useEffect(() => { const d = dialogo.current; if (d && !d.open) d.showModal(); }, []);
   // A versão aberta pode sumir se a pasta mudar no disco.
@@ -52,13 +56,14 @@ export function Janela3d({ projeto, versao, comGuia, tags, arvore, fila, aoAlter
     let vale = true;
     setPeca(null);
     setEstado('lendo');
-    if (caminho) carregar(caminho, modificado).then((p) => { if (vale) { setPeca(p); setEstado('pronto'); } }, () => { if (vale) setEstado('falhou'); });
+    const lida = comMesas ? carregarMesas((JSON.parse(chave) as [string, number][]).map(([c]) => c), chave) : caminho ? carregar(caminho, modificado) : null;
+    lida?.then((p) => { if (vale) { setPeca(p); setEstado('pronto'); } }, () => { if (vale) setEstado('falhou'); });
     return () => { vale = false; };
-  }, [caminho, modificado]);
+  }, [caminho, modificado, comMesas, chave]);
 
   // Tudo que dá para clicar, na ordem dos botões: as peças de uma versão e depois as da próxima.
   const roteiro = useMemo(() => emOrdem(projeto.versoes).flatMap((x) => x.arquivos.filter((a) => a.tipo === 'modelo' && (!ehDaMontagem(a.nome) || a.caminho === x.capa)).map((a) => ({ versao: x.caminho, modelo: a.caminho }))), [projeto]);
-  const passear = tocando && !guia && roteiro.length > 1;
+  const passear = tocando && !guia && !comMesas && roteiro.length > 1;
   useEffect(() => {
     if (!passear || estado === 'lendo') return;
     const relogio = setTimeout(() => {
@@ -82,7 +87,7 @@ export function Janela3d({ projeto, versao, comGuia, tags, arvore, fila, aoAlter
         <div className="barra">
           <div className="titulo">
             <h2 id="titulo3d"><Editavel valor={projeto.nome} rotulo={t.nome} vazio="" travado={parado} aoSalvar={(nome) => salvar({ nome })} /></h2>
-            <p>{arquivo && peca ? `${ehDaMontagem(arquivo.nome) ? t.pecaMontada : arquivo.nome}, ${medidas(peca.medidas)}` : v.pasta || t.arquivos}</p>
+            <p>{comMesas && peca ? t.quantasMesas(peca.mesas.length, medidas(peca.mesas[0]?.lados ?? [])) : arquivo && peca ? `${ehDaMontagem(arquivo.nome) ? t.pecaMontada : arquivo.nome}, ${medidas(peca.medidas)}` : v.pasta || t.arquivos}</p>
           </div>
           <div className="trocar">
             {projeto.versoes.length > 1 && emOrdem(projeto.versoes).map((x) => (
@@ -91,7 +96,7 @@ export function Janela3d({ projeto, versao, comGuia, tags, arvore, fila, aoAlter
             {!parado && <BotaoIcone icone="mais" titulo={t.novaVersao} aoClicar={() => setSoltos([])} />}
           </div>
           <div className="icones">
-            {roteiro.length > 1 && !guia && <BotaoIcone icone={tocando ? 'pausar' : 'tocar'} titulo={tocando ? t.pararApresentacao : t.apresentar} ligado={tocando} aoClicar={() => setTocando(!tocando)} />}
+            {roteiro.length > 1 && !guia && !comMesas && <BotaoIcone icone={tocando ? 'pausar' : 'tocar'} titulo={tocando ? t.pararApresentacao : t.apresentar} ligado={tocando} aoClicar={() => setTocando(!tocando)} />}
             <BotaoIcone icone="fechar" titulo={t.fechar} aoClicar={() => dialogo.current?.close()} />
           </div>
         </div>
@@ -109,7 +114,12 @@ export function Janela3d({ projeto, versao, comGuia, tags, arvore, fila, aoAlter
               <button type="button" className="comIcone" onClick={() => setAberta('mover')}><Icone nome="mover" />{t.moverDePasta}</button>
             </div>
           </aside>}
-          <Palco peca={peca} aviso={aviso} chave={caminho} cena={guia ? cena : null} />
+          <Palco peca={peca} aviso={aviso} chave={chave} cena={guia ? cena : null}>
+            {!guia && deImprimir.length > 0 && <div className="segmentos vista" role="group" aria-label={t.oQueMostrar}>
+              <button type="button" aria-pressed={!comMesas} onClick={() => setEmMesas(false)}>{t.peca}</button>
+              <button type="button" aria-pressed={comMesas} onClick={() => setEmMesas(true)}>{t.mesas}</button>
+            </div>}
+          </Palco>
           {guia ? <PainelDoGuia key={guia.caminho} caminho={guia.caminho} modificado={guia.modificado} aoMudarCena={setCena} aoFechar={() => setGuiaAberto(null)} /> : <aside>
             <div className="acoes">
               {montagem && <button type="button" className="forte comIcone" onClick={() => setGuiaAberto(montagem.caminho)}><Icone nome="montar" />{t.comoMontar}</button>}
@@ -133,7 +143,7 @@ export function Janela3d({ projeto, versao, comGuia, tags, arvore, fila, aoAlter
                 <BotaoIcone icone="copiar" titulo={t.copiarCaminho} aoClicar={() => pedir(async () => { await window.api.copiarCaminho(v.caminho); return t.copiado(v.caminho); })} />
               </div>
             </div>
-            <ListaArquivos arquivos={v.arquivos} atual={caminho} aoAbrir={(x) => { setTocando(false); setEscolhido(x); }} aoAbrirGuia={setGuiaAberto} />
+            <ListaArquivos arquivos={v.arquivos} atual={comMesas ? undefined : caminho} aoAbrir={(x) => { setTocando(false); setEmMesas(false); setEscolhido(x); }} aoAbrirGuia={setGuiaAberto} />
             <p className="dica">{t.dica}</p>
           </aside>}
         </div>

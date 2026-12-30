@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, open, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
+import { limparFabricantes, limparMateriais, limparPaletas, type Paleta } from '../shared/amostra';
 import { ehIdioma } from '../shared/idiomas';
 import { limparMarcas, type Marca } from '../shared/marcas';
 import { chaveDeTexto, limparTags } from '../shared/tags';
@@ -12,7 +13,7 @@ import { emLotes } from './varredura';
 /** Trecho do começo e do fim do arquivo que entra na impressão rápida. */
 const TRECHO = 64 * 1024;
 
-interface Configuracao { pastas: string[]; idioma: EscolhaDeIdioma; ordem: Ordem; marcas: Marca[] | null; fila: string[] }
+interface Configuracao { pastas: string[]; idioma: EscolhaDeIdioma; ordem: Ordem; marcas: Marca[] | null; fila: string[]; paletas: Paleta[]; fabricantes: string[]; materiais: string[] }
 type Lugar = Pick<Arquivo, 'caminho' | 'bytes' | 'modificado' | 'id'>;
 
 /** Tags de um conteúdo e os lugares onde ele foi visto. Cópias idênticas dividem a mesma etiqueta. */
@@ -62,7 +63,7 @@ const porLugar = (e: Etiqueta, a: Lugar): void => { tirarLugar(e, a.caminho); e.
 
 /** Configuração e tags do usuário, guardadas na pasta de dados do programa e nunca nas pastas dele. */
 export class Dados {
-  private config: Configuracao = { pastas: [], idioma: 'auto', ordem: 'nome', marcas: null, fila: [] };
+  private config: Configuracao = { pastas: [], idioma: 'auto', ordem: 'nome', marcas: null, fila: [], paletas: [], fabricantes: [], materiais: [] };
   private etiquetas: Etiqueta[] = [];
   private readonly impressoes = new Map<string, string>();
   private gravacoes: Promise<void> = Promise.resolve();
@@ -77,6 +78,9 @@ export class Dados {
     if (ehIdioma(c?.idioma)) d.config.idioma = c.idioma;
     if (ehOrdem(c?.ordem)) d.config.ordem = c.ordem;
     d.config.fila = textos(c?.fila);
+    d.config.paletas = limparPaletas(c?.paletas);
+    d.config.fabricantes = limparFabricantes(c?.fabricantes);
+    d.config.materiais = limparMateriais(c?.materiais);
     d.config.marcas = limparMarcas(c?.marcas);
     d.etiquetas = lerEtiquetas(await lerJson(join(onde, 'tags.json')));
     return d;
@@ -86,6 +90,9 @@ export class Dados {
   get idioma(): EscolhaDeIdioma { return this.config.idioma; }
   get ordem(): Ordem { return this.config.ordem; }
   get fila(): string[] { return [...this.config.fila]; }
+  get paletas(): Paleta[] { return this.config.paletas; }
+  get fabricantes(): string[] { return this.config.fabricantes; }
+  get materiais(): string[] { return this.config.materiais; }
   get marcas(): Marca[] | null { return this.config.marcas; }
 
   mudar(parte: Partial<Configuracao>): Promise<void> {

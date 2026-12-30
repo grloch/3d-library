@@ -36,7 +36,7 @@ While the app is open, anything you create, replace, rename or delete in those f
 
 A `montagem`, `assembly` or `montaje` folder inside a version holds the guide's pictures and the assembled model. It is not listed with the other files.
 
-The menu on the left lists your folders. Click one to see only what is in it. Click the pencil to give it a name and a description, which are used only inside the app. Hidden folders and folders named `temp`, `tmp` or `node_modules` are skipped.
+The menu on the left has three parts: **Models**, **Palettes** and **Settings**. They start closed, with all your models on the screen, and opening one closes the other. **Models** lists your folders. Click one to see only what is in it. Click the pencil to give it a name and a description, which are used only inside the app. Hidden folders and folders named `temp`, `tmp` or `node_modules` are skipped.
 
 ### View in 3D
 
@@ -47,6 +47,9 @@ Each project has one card, with its latest version: the one with the highest num
 - **Move:** Shift and drag.
 - **Reset:** double-click.
 - **Separate parts:** the slider appears when the file has more than one part to separate.
+- **Plates:** when the version has a 3MF, **Plates** at the top shows the print plates with the parts on them. Click a number to look at one plate and see which parts are on it.
+
+The plates and the bed size are the ones saved by Bambu Studio or OrcaSlicer. If the file does not list its plates, they are worked out from where the parts are, on a 256 × 256 mm bed. STL files do not say where each part goes, so they have no plates.
 
 Click another STL or 3MF in the list to switch models. The view goes back to the start each time. The play button goes through all the parts and versions by itself.
 
@@ -110,6 +113,24 @@ A step is a third-level heading with a number. A comment, invisible in other Mar
 
 Parts are numbered in the order they appear in the file. The model is the STL or 3MF with `montado` or `assembled` in its name, or the first one if there is none. Pictures use paths relative to the guide.
 
+### Palettes and filament samples
+
+Click **Palettes** in the menu to keep the colors of each filament brand and line. Paste a list separated by commas to add several colors at once. The app guesses each color from its name, and you can change it. Everything is saved as you type, in the app's own data folder.
+
+Open a palette to print it as a fan of samples: two covers with the brand and line, and one tag per color, with the SKU on the back if you typed one. The colors start selected: click any of them to leave it out, then click the printer icon to open it in the slicer.
+
+- Common brands and materials (PLA, PETG and others) are built in: click the field and type to search. Add others in **Settings**. The material is guessed from the line, and the tag shows both.
+- Keep nozzle and bed temperatures, drying, speed, bed preparation and free notes with each palette. They show when you open it and are not printed.
+- Each color has a finish (silk, stone, wood, transparent, galaxy and others), guessed from the names and shown on screen only.
+- Let the plate cool down before you remove the printed parts: they have thin areas.
+- Click the cart on a color when you run out of it. **Out of stock**, in the menu, lists all of them by brand and line.
+- The menu searches by brand, material, line, color, SKU or finish (such as `silk`). The button next to the search chooses where to look. You can also show one brand or line at a time.
+- To print several lines in one file, check them and use the printer at the top. Lines of the same material share plates; PLA and PETG never do.
+- When you click the printer, the app asks if you want the colors, the covers or both.
+- The app keeps one sample file and replaces it each time. To keep changes made in the slicer, save them under another name.
+- Each plate has up to four tags, one per AMS lite slot, printed one at a time. Choose the filament of each tag in the slicer.
+- The file is a Bambu Studio project for the A1, and the texts can still be edited there.
+
 ### Tags
 
 With a model open, click the label icon. Click a tag to add or remove it, or type a new one and press Enter. Separate several tags with commas.
@@ -128,7 +149,7 @@ Search covers names, files, descriptions and tags, and ignores accents and case.
 
 ### Sort
 
-Sort by name, newest or largest in the menu on the left. The choice is remembered.
+Sort by name, newest or largest under **Models** in the menu. The choice is remembered.
 
 ### Language
 

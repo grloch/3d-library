@@ -4,11 +4,15 @@ import type { Peca, Vetor } from './tipos';
 export interface Camera { giro: number; altura: number; zoom: number; x: number; y: number }
 
 export const CAMERA_INICIAL: Readonly<Camera> = { giro: -0.62, altura: 0.48, zoom: 1, x: 0, y: 0 };
+/** De mais alto, para ver as mesas de cima. */
+export const CAMERA_DAS_MESAS: Readonly<Camera> = { ...CAMERA_INICIAL, giro: -0.25, altura: 0.95 };
 const FUNDO = [0.894, 0.91, 0.898] as const;
 const MARGEM = 0.92;
 const COR: Vetor = [0.8, 0.83, 0.815];
 /** Peças que chegam na etapa. */
 const COR_NOVA: Vetor = [0.36, 0.78, 0.6];
+const COR_DA_MESA: Vetor = [0.3, 0.35, 0.33];
+const COR_DAS_LINHAS: Vetor = [0.42, 0.48, 0.45];
 /** Na montagem, espaço em volta e distância de onde a peça vem, em relação ao modelo. */
 const FOLGA_DA_MONTAGEM = 1.25;
 const CAMINHO = 0.5;
@@ -86,24 +90,42 @@ export class Visor {
     if (peca) this.corpo([0, peca.vertices]);
   }
 
-  private corpo([inicio, quantos]: [number, number], cor = COR, onde: Vetor = [0, 0, 0]): void {
+  /** As mesas de impressão. `qual` mostra uma só, de perto. Devolve onde o canto da frente de cada mesa ficou, em pixels da tela. */
+  pintarMesas(cam: Camera, qual: number | null, rodape: number): [number, number][] {
+    const { peca, gl } = this, uma = qual === null ? undefined : peca?.mesas[qual];
+    this.preparar(cam, 0, uma?.raio ?? peca?.raio ?? 1, rodape, undefined, uma?.centro);
+    for (const m of uma ? [uma] : peca?.mesas ?? []) {
+      this.corpo(m.chao, COR_DA_MESA);
+      this.corpo(m.linhas, COR_DAS_LINHAS, undefined, gl.LINES);
+      this.corpo(m.modelo);
+    }
+    if (uma || !peca) return [];
+    const { clientWidth: w, clientHeight: h } = this.tela, util = Math.max(1, h - rodape), escala = ((MARGEM * cam.zoom) / peca.raio) * Math.min(w, util);
+    const cg = Math.cos(cam.giro), sg = Math.sin(cam.giro), sa = Math.sin(cam.altura);
+    return peca.mesas.map(({ centro, lados }) => {
+      const x = centro[0] - lados[0] / 2, y = centro[1] - lados[1] / 2;
+      return [(((cg * x + sg * y) * escala) / w + cam.x + 1) * (w / 2), util - (((cg * sa * y - sg * sa * x) * escala) / util + cam.y + 1) * (util / 2)];
+    });
+  }
+
+  private corpo([inicio, quantos]: [number, number], cor = COR, onde: Vetor = [0, 0, 0], forma: number = this.gl.TRIANGLES): void {
     const { gl, prog } = this;
     gl.uniform3f(gl.getUniformLocation(prog, 'k'), ...onde);
     gl.uniform3f(gl.getUniformLocation(prog, 'c'), ...cor);
-    gl.drawArrays(gl.TRIANGLES, inicio, quantos);
+    gl.drawArrays(forma, inicio, quantos);
   }
 
   /** Limpa a tela e aponta a câmera. `t` é quanto as peças estão separadas e `raio`, quanto cabe na tela. */
-  private preparar(cam: Camera, t: number, raio: number, rodape: number, dpr = Math.min(2, devicePixelRatio || 1)): void {
+  private preparar(cam: Camera, t: number, raio: number, rodape: number, dpr = Math.min(2, devicePixelRatio || 1), centro?: Vetor): void {
     const { gl, prog, peca, tela } = this, w = Math.round(tela.clientWidth * dpr), h = Math.round(tela.clientHeight * dpr), pe = Math.round(rodape * dpr), util = Math.max(1, h - pe);
     if (tela.width !== w || tela.height !== h) { tela.width = w; tela.height = h; }
     gl.viewport(0, pe, w, util);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (!peca) return;
     const cg = Math.cos(cam.giro), sg = Math.sin(cam.giro), ca = Math.cos(cam.altura), sa = Math.sin(cam.altura), onde = (n: string): WebGLUniformLocation | null => gl.getUniformLocation(prog, n);
-    const escala = ((MARGEM * cam.zoom) / raio) * Math.min(w, util), [mx, my, mz] = peca.meioAberto;
+    const escala = ((MARGEM * cam.zoom) / raio) * Math.min(w, util), [mx, my, mz] = centro ?? peca.meioAberto.map((x) => x * t);
     gl.uniformMatrix3fv(onde('g'), false, [cg, -sg * sa, sg * ca, sg, cg * sa, -cg * ca, 0, ca, sa]);
-    gl.uniform4f(onde('a'), mx * t, my * t, mz * t, t);
+    gl.uniform4f(onde('a'), mx, my, mz, t);
     gl.uniform4f(onde('e'), escala / w, escala / util, 0.5 / raio, 0);
     gl.uniform2f(onde('d'), cam.x, cam.y);
   }

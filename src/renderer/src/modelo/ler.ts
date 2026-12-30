@@ -5,10 +5,15 @@ export type Triangulos = Float32Array<ArrayBuffer>;
 type Matriz = readonly number[];
 
 interface Uso { chave: string; matriz: Matriz }
-interface Objeto { pontos: number[]; faces: number[]; partes: Uso[] }
+interface Objeto { nome: string; pontos: number[]; faces: number[]; partes: Uso[] }
+
+/** Um 3MF aberto. `id` é o número que os ajustes do fatiador usam para falar do objeto. */
+export interface Arquivo3mf { objetos: Map<string, Objeto>; itens: (Uso & { id: string })[]; /** Peças de cada mesa, no Bambu Studio e no Orca. */ ajustes?: string; /** Configuração da impressora, em JSON. */ projeto?: string }
 
 const IDENTIDADE: Matriz = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
 const PRINCIPAL = '/3d/3dmodel.model';
+const AJUSTES = 'Metadata/model_settings.config';
+const PROJETO = 'Metadata/project_settings.config';
 const CABECALHO_STL = 84;
 const REGISTRO_STL = 50;
 const NIVEIS_MAXIMOS = 20;
@@ -18,7 +23,9 @@ const MARCA = /<(?:\w+:)?(model|object|vertex|triangle|component|item)\b([^>]*)>
 const ATRIBUTO = /([\w:]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
 
 export function lerModelo(nome: string, bytes: Uint8Array<ArrayBuffer>): Triangulos {
-  return /\.3mf$/i.test(nome) ? ler3mf(bytes) : lerStl(bytes);
+  if (!/\.3mf$/i.test(nome)) return lerStl(bytes);
+  const a = abrir3mf(bytes);
+  return new Float32Array(triangulosDosItens(a, a.itens));
 }
 
 function lerStl(b: Uint8Array<ArrayBuffer>): Triangulos {
@@ -40,29 +47,34 @@ function matrizDe(texto: string | undefined, escala: number): Matriz {
   return m?.length === 12 ? m.map((x, i) => (i < 9 ? x : x * escala)) : IDENTIDADE;
 }
 
-function ler3mf(bytes: Uint8Array): Triangulos {
+export function abrir3mf(bytes: Uint8Array): Arquivo3mf {
   const objetos = new Map<string, Objeto>();
-  const itens: Uso[] = [];
-  for (const [nome, dados] of Object.entries(unzipSync(bytes, { filter: (a) => /\.model$/i.test(a.name) }))) {
+  const itens: Arquivo3mf['itens'] = [], textos: Partial<Record<string, string>> = {};
+  for (const [nome, dados] of Object.entries(unzipSync(bytes, { filter: (a) => /\.model$/i.test(a.name) || a.name === AJUSTES || a.name === PROJETO }))) {
+    if (nome === AJUSTES || nome === PROJETO) { textos[nome] = strFromU8(dados); continue; }
     const aqui = `/${nome.replace(/^\/+/, '')}`.toLowerCase();
     let objeto: Objeto | null = null, escala = 1;
     for (const [, marca, texto] of strFromU8(dados).matchAll(MARCA)) {
       const a: Record<string, string> = {};
       for (const x of texto.matchAll(ATRIBUTO)) a[x[1].replace(/^.*:/, '')] = x[2] ?? x[3];
       if (marca === 'model') escala = UNIDADES[a.unit?.toLowerCase()] ?? 1;
-      else if (marca === 'object') objetos.set(`${aqui}#${a.id}`, (objeto = { pontos: [], faces: [], partes: [] }));
+      else if (marca === 'object') objetos.set(`${aqui}#${a.id}`, (objeto = { nome: a.name ?? '', pontos: [], faces: [], partes: [] }));
       else if (marca === 'vertex') objeto?.pontos.push(Number(a.x) * escala, Number(a.y) * escala, Number(a.z) * escala);
       else if (marca === 'triangle') objeto?.faces.push(Number(a.v1), Number(a.v2), Number(a.v3));
       else {
         const uso: Uso = { chave: `${(a.path ?? aqui).toLowerCase()}#${a.objectid}`, matriz: matrizDe(a.transform, escala) };
         if (marca === 'component') objeto?.partes.push(uso);
-        else if (aqui === PRINCIPAL) itens.push(uso);
+        else if (aqui === PRINCIPAL) itens.push({ ...uso, id: a.objectid });
       }
     }
   }
+  return { objetos, itens, ajustes: textos[AJUSTES], projeto: textos[PROJETO] };
+}
+
+export function triangulosDosItens({ objetos }: Arquivo3mf, itens: readonly Uso[]): number[] {
   const v: number[] = [];
   for (const uso of itens) juntar(objetos, uso, IDENTIDADE, v, 0);
-  return new Float32Array(v);
+  return v;
 }
 
 function juntar(objetos: Map<string, Objeto>, uso: Uso, fora: Matriz, v: number[], nivel: number): void {
